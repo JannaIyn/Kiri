@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obfuscator — Kiri</title>
+  <meta name="description" content="Obfuscate your Lua scripts online. Upload a file or paste code, choose your protection level, and download the protected output." />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' fonts.googleapis.com 'unsafe-inline'; font-src fonts.gstatic.com; script-src 'self'; img-src 'self' data: https://cdn.discordapp.com; connect-src 'self';" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Lua Obfuscator — Kiri" />
+  <meta property="og:description" content="Upload or paste your Lua script and get professional-grade obfuscation in seconds." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Lua Obfuscator — Kiri" />
+  <meta name="twitter:description" content="Upload or paste your Lua script and get professional-grade obfuscation in seconds." />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/style.css" />
+  <script src="/assets/theme-init.js"></script>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="nav-logo">
+    <span class="nav-logo-dot"></span>
+    Kiri
+  </a>
+  <div class="nav-links"></div>
+  <div id="nav-mob-items" style="display:none">
+    <a href="/">Home</a>
+    <a href="/obfuscate">Try It</a>
+    <a href="/faq">FAQ</a>
+    <a href="/status">Status</a>
+    <a href="/changelog">Changelog</a>
+    <a href="/tos">TOS</a>
+    <a href="/privacy">Privacy</a>
+    <a href="https://discord.gg/6Jbr4QgFRZ" target="_blank" class="nav-discord"><svg width="13" height="11" viewBox="-0.5 2 15.2 12.5" overflow="visible" fill="currentColor" aria-hidden="true"><path d="M13.545 2.907a13.227 13.227 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.19 12.19 0 0 0-3.658 0 8.258 8.258 0 0 0-.412-.833.051.051 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.041.041 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032c.001.014.01.028.021.037a13.276 13.276 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019 8.999 8.999 0 0 0 .779-1.267.05.05 0 0 0-.028-.069 8.765 8.765 0 0 1-1.248-.595.05.05 0 0 1-.005-.083c.084-.063.168-.129.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.052.052 0 0 1 .053.007c.08.066.164.132.248.195a.051.051 0 0 1-.004.083 8.254 8.254 0 0 1-1.249.594.05.05 0 0 0-.03.07c.24.465.515.909.817 1.267a.05.05 0 0 0 .056.019 13.235 13.235 0 0 0 4.001-2.02.049.049 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.034.034 0 0 0-.02-.019zm-8.198 7.307c-.789 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612zm5.316 0c-.788 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612z"/></svg>Discord</a>
+  </div>
+  <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme"></button>
+  <button class="hamburger" id="hamburger" aria-label="Open menu"><span></span><span></span><span></span></button>
+  <a href="/auth/login" class="nav-cta" id="nav-login-btn">Login</a>
+</nav>
+
+<main>
+<div style="padding: 2rem clamp(1rem,4vw,2rem) 1rem; max-width:1200px; margin:0 auto;">
+  <div class="tool-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem;">
+    <div>
+      <h1 style="font-size:1.6rem;font-weight:800;margin-bottom:.25rem;">Lua Obfuscator</h1>
+      <p class="text-muted text-sm">Upload or paste your script — get protected output in seconds.</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:.75rem;">
+      <span id="prem-badge" class="badge" style="background:rgba(148,163,184,.1);color:var(--muted)">—</span>
+      <span id="cooldown" style="font-size:.8rem;color:var(--muted)">—</span>
+    </div>
+  </div>
+</div>
+
+<div class="tool-layout">
+
+  <!-- Left: Input panel -->
+  <div style="display:flex;flex-direction:column;gap:1.5rem;">
+
+    <!-- Account -->
+    <div class="tool-panel">
+      <div class="tool-panel-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Account
+      </div>
+      <!-- Not logged in -->
+      <div id="auth-login-view">
+        <p class="text-sm text-muted" style="margin-bottom:1rem;line-height:1.6;">Sign in with Discord to obfuscate. Your premium status from the bot carries over automatically.</p>
+        <a href="/auth/login" style="display:flex;align-items:center;justify-content:center;gap:.65rem;width:100%;padding:.72rem 1.25rem;background:#5865F2;color:#fff;border-radius:8px;font-weight:600;font-size:.9rem;text-decoration:none;" onmouseover="this.style.opacity='.85'" onmouseout="this.style.opacity='1'">
+          <svg width="18" height="14" viewBox="-0.5 2 15.2 12.5" overflow="visible" fill="currentColor" style="flex-shrink:0"><path d="M13.545 2.907a13.227 13.227 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.19 12.19 0 0 0-3.658 0 8.258 8.258 0 0 0-.412-.833.051.051 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.041.041 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032c.001.014.01.028.021.037a13.276 13.276 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019 8.999 8.999 0 0 0 .779-1.267.05.05 0 0 0-.028-.069 8.765 8.765 0 0 1-1.248-.595.05.05 0 0 1-.005-.083c.084-.063.168-.129.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.052.052 0 0 1 .053.007c.08.066.164.132.248.195a.051.051 0 0 1-.004.083 8.254 8.254 0 0 1-1.249.594.05.05 0 0 0-.03.07c.24.465.515.909.817 1.267a.05.05 0 0 0 .056.019 13.235 13.235 0 0 0 4.001-2.02.049.049 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.034.034 0 0 0-.02-.019zm-8.198 7.307c-.789 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612zm5.316 0c-.788 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612z"/></svg>
+          Login with Discord
+        </a>
+        <p class="text-xs text-muted" style="margin-top:.75rem;text-align:center;">Free: Level 1 · 5 scripts/day · 500 KB limit</p>
+      </div>
+      <!-- Logged in -->
+      <div id="auth-user-view" style="display:none;">
+        <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1rem;">
+          <img id="user-avatar" src="" alt="" width="40" height="40" style="border-radius:50%;border:2px solid var(--accent-border);flex-shrink:0;display:none;" />
+          <div style="flex:1;min-width:0;">
+            <div id="user-name" style="font-weight:600;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+            <div id="user-tier" style="font-size:.75rem;margin-top:.1rem;"></div>
+          </div>
+          <a href="/auth/logout" style="font-size:.78rem;color:var(--muted);text-decoration:none;padding:.3rem .65rem;border:1px solid var(--border);border-radius:6px;white-space:nowrap;flex-shrink:0;transition:color .15s,border-color .15s;" onmouseover="this.style.color='var(--text)';this.style.borderColor='var(--accent-border)'" onmouseout="this.style.color='';this.style.borderColor=''">Logout</a>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-bottom:.4rem;">
+          <span>Daily usage</span>
+          <span><span id="used-count">-</span> / <span id="limit-count">-</span></span>
+        </div>
+        <div class="usage-bar"><div id="usage-fill" class="usage-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <!-- Script input -->
+    <div class="tool-panel">
+      <div class="tool-panel-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        Script Input
+      </div>
+      <div class="tabs">
+        <button id="tab-file" class="tab-btn active">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:4px"><path d="M13 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+          File Upload
+        </button>
+        <button id="tab-code" class="tab-btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:4px"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Paste Code
+        </button>
+        <button id="tab-batch" class="tab-btn">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline;vertical-align:middle;margin-right:4px"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          Batch ZIP
+        </button>
+      </div>
+
+      <div id="pane-file" class="tab-content active">
+        <div id="dropzone" class="dropzone">
+          <div class="dropzone-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent-border)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="dropzone-text">
+            <strong>Click to browse</strong> or drag & drop<br>
+            <span style="font-size:.8rem;">.lua, .txt — max 500 KB (2 MB for Premium)</span>
+          </div>
+          <div id="file-name" class="dropzone-file-name"></div>
+        </div>
+        <input id="file-input" type="file" accept=".lua,.txt" style="display:none" />
+      </div>
+
+      <div id="pane-code" class="tab-content">
+        <textarea id="code-input" class="input input-code" placeholder="-- Paste your Lua code here&#10;print('Hello, world!')"></textarea>
+        <div class="code-meta">
+          <span id="code-lines">0 lines</span>
+          <span id="code-chars">0 / 500 KB</span>
+        </div>
+        <div class="code-actions">
+          <button id="paste-btn" class="btn-sm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+            Paste
+          </button>
+          <button id="clear-btn" class="btn-sm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <div id="pane-batch" class="tab-content">
+        <div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.75rem;padding:.55rem .85rem;background:var(--accent-dim);border:1px solid var(--accent-border);border-radius:8px;">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent-light)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span style="font-size:.8rem;color:var(--accent-light);font-weight:600;">Premium feature</span>
+          <span style="font-size:.78rem;color:var(--muted);margin-left:.1rem;">— up to 20 files, 8 MB zip</span>
+        </div>
+        <div id="batch-dropzone" class="dropzone">
+          <div class="dropzone-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent-border)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          </div>
+          <div class="dropzone-text">
+            <strong>Click to browse</strong> or drag & drop<br>
+            <span style="font-size:.8rem;">.zip containing .lua/.txt files — max 8 MB</span>
+          </div>
+          <div id="batch-file-name" class="dropzone-file-name"></div>
+        </div>
+        <input id="batch-file-input" type="file" accept=".zip" style="display:none" />
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="tool-panel">
+      <div class="tool-panel-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+        Settings
+      </div>
+      <div class="form-group">
+        <label for="level">Protection Level</label>
+        <select id="level" class="select">
+          <option value="1">Level 1 — Basic (Free)</option>
+          <option value="3">Level 3 — Ultra (Premium only)</option>
+        </select>
+        <p class="text-xs text-muted mt-2">Ultra adds higher junk density, cubic blob masking, and more opaque predicates.</p>
+      </div>
+      <div class="form-group">
+        <label for="darklua-mode">Darklua Pre-processing <span class="badge badge-purple" style="font-size:.65rem;vertical-align:middle;">Premium</span></label>
+        <select id="darklua-mode" class="select">
+          <option value="">None</option>
+          <option value="minify">Minify — strip comments & whitespace</option>
+          <option value="rename">Rename — obfuscate variable names</option>
+          <option value="clean">Clean — remove Luau syntax extensions</option>
+          <option value="shrink">Shrink — clean + dead code removal</option>
+          <option value="full">Full — minify + rename (maximum)</option>
+        </select>
+        <p class="text-xs text-muted mt-2">Runs darklua on your script before obfuscation for extra reduction.</p>
+      </div>
+      <div class="form-group" style="margin-bottom:0;padding-top:1rem;border-top:1px solid var(--border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.4rem;">
+          <label style="margin-bottom:0;">Protection Layers</label>
+          <span id="layer-toggle-all" style="font-size:.72rem;color:var(--accent-light);cursor:pointer;user-select:none;">Disable all</span>
+        </div>
+        <p class="text-xs text-muted" style="margin-bottom:.7rem;">Uncheck to skip a layer. Always-on layers are locked — they cannot be removed.</p>
+        <div id="layer-toggles" style="display:flex;flex-direction:column;gap:.3rem;">
+          <label class="layer-row"><input type="checkbox" class="layer-cb" value="rename" checked><span class="layer-name">Variable renaming</span><span class="layer-tag">AST</span></label>
+          <label class="layer-row"><input type="checkbox" class="layer-cb" value="deadcode" checked><span class="layer-name">Dead code injection</span><span class="layer-tag">AST</span></label>
+          <label class="layer-row"><input type="checkbox" class="layer-cb" value="flatten" checked><span class="layer-name">Control flow flattening</span><span class="layer-tag">AST</span></label>
+          <label class="layer-row"><input type="checkbox" class="layer-cb" value="fracture" checked><span class="layer-name">Code fracturing</span><span class="layer-tag">AST</span></label>
+          <label class="layer-row"><input type="checkbox" class="layer-cb" value="junk" checked><span class="layer-name">Junk instructions</span><span class="layer-tag">VM</span></label>
+          <label class="layer-row"><input type="checkbox" class="layer-cb" value="opaque" checked><span class="layer-name">Opaque predicates</span><span class="layer-tag">VM</span></label>
+          <label class="layer-row"><input type="checkbox" class="layer-cb" value="shuffle" checked><span class="layer-name">Block shuffling</span><span class="layer-tag">VM</span></label>
+          <div class="layer-row layer-row-locked"><span class="layer-lock"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span><span class="layer-name">Opcode remapping</span><span class="layer-tag layer-tag-locked">always on</span></div>
+          <div class="layer-row layer-row-locked"><span class="layer-lock"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span><span class="layer-name">Bytecode XOR encryption</span><span class="layer-tag layer-tag-locked">always on</span></div>
+          <div class="layer-row layer-row-locked"><span class="layer-lock"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span><span class="layer-name">Rolling key encryption</span><span class="layer-tag layer-tag-locked">always on</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Obfuscate button -->
+    <div id="alert-err" class="alert alert-err"></div>
+    <div id="alert-ok" class="alert alert-ok"></div>
+
+    <button id="obf-btn" class="btn-full btn-obf">
+      <div id="spinner" class="spinner"></div>
+      <span class="btn-label">Obfuscate</span>
+    </button>
+  </div>
+
+  <!-- Right: Output panel -->
+  <div style="display:flex;flex-direction:column;gap:1.5rem;">
+    <div class="tool-panel" style="flex:1;">
+      <div class="tool-panel-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Output
+        <span class="text-muted text-xs" style="font-weight:400;margin-left:auto;">Result appears here after obfuscation</span>
+      </div>
+      <div class="output-area">
+        <div id="output-placeholder" class="output-placeholder">
+          <div class="output-placeholder-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="rgba(168,85,247,0.25)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+          </div>
+          <span class="text-muted text-sm">Protected output will appear here</span>
+        </div>
+        <textarea id="output-code" class="output-code" readonly spellcheck="false"></textarea>
+        <div id="batch-summary" style="display:none;height:100%;overflow-y:auto;"></div>
+      </div>
+      <div id="obf-result-stats" style="display:none;margin-bottom:.75rem;padding:.6rem 1rem;background:var(--bg2);border:1px solid var(--border);border-radius:8px;display:none;gap:1.25rem;flex-wrap:wrap;font-size:.78rem;color:var(--muted);"></div>
+      <div class="output-actions mt-4">
+        <button id="copy-btn" class="btn-sm">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          Copy
+        </button>
+        <button id="download-btn" class="btn-sm">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download
+        </button>
+      </div>
+    </div>
+
+    <!-- Info cards -->
+    <div class="tool-panel">
+      <div class="tool-panel-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Protection layers included
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;">
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> Custom VM</div>
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> Opcode permutation</div>
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> String encryption</div>
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> CF flattening</div>
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> Anti-tamper gate</div>
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> Block shuffling</div>
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> Dead code injection</div>
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> Opaque predicates</div>
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> Junk locals</div>
+        <div style="font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:.4rem;"><span style="color:var(--green)">✓</span> Per-build keys</div>
+      </div>
+    </div>
+
+    <div class="tool-panel" style="background:var(--accent-dim);border-color:var(--accent-border);">
+      <div style="font-size:.85rem;color:var(--accent-light);font-weight:600;margin-bottom:.4rem;display:flex;align-items:center;gap:.4rem;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        Important
+      </div>
+      <p style="font-size:.8rem;color:var(--muted);line-height:1.6;">Your script is processed server-side and immediately discarded after obfuscation. We do not store, share, or log script contents. See our <a href="/privacy" style="color:var(--accent-light)">Privacy Policy</a>.</p>
+    </div>
+  </div>
+</div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-logo"><span class="nav-logo-dot"></span> Kiri</div>
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="/obfuscate">Obfuscator</a>
+      <a href="/faq">FAQ</a>
+      <a href="/status">Status</a>
+      <a href="/changelog">Changelog</a>
+      <a href="/tos">Terms</a>
+      <a href="/privacy">Privacy</a>
+      <a href="https://discord.gg/6Jbr4QgFRZ" target="_blank" class="nav-discord"><svg width="13" height="11" viewBox="-0.5 2 15.2 12.5" overflow="visible" fill="currentColor" aria-hidden="true"><path d="M13.545 2.907a13.227 13.227 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.19 12.19 0 0 0-3.658 0 8.258 8.258 0 0 0-.412-.833.051.051 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.041.041 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032c.001.014.01.028.021.037a13.276 13.276 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019 8.999 8.999 0 0 0 .779-1.267.05.05 0 0 0-.028-.069 8.765 8.765 0 0 1-1.248-.595.05.05 0 0 1-.005-.083c.084-.063.168-.129.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.052.052 0 0 1 .053.007c.08.066.164.132.248.195a.051.051 0 0 1-.004.083 8.254 8.254 0 0 1-1.249.594.05.05 0 0 0-.03.07c.24.465.515.909.817 1.267a.05.05 0 0 0 .056.019 13.235 13.235 0 0 0 4.001-2.02.049.049 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.034.034 0 0 0-.02-.019zm-8.198 7.307c-.789 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612zm5.316 0c-.788 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612z"/></svg>Discord</a>
+    </div>
+    <div class="footer-copy">© 2026 Kiri · 1.0.0 beta</div>
+  </div>
+</footer>
+
+<script src="/assets/matrix-bg.js"></script>
+<script src="/assets/effects.js"></script>
+<script src="/assets/guard.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

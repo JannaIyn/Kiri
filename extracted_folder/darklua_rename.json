@@ -1,0 +1,6 @@
+{
+  "generator": "dense",
+  "rules": [
+    { "rule": "rename_variables" }
+  ]
+}

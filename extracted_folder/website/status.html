@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Status — Kiri</title>
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' fonts.googleapis.com 'unsafe-inline'; font-src fonts.gstatic.com; script-src 'self' 'unsafe-inline'; img-src 'self' data: https://cdn.discordapp.com; connect-src 'self';" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Status — Kiri" />
+  <meta property="og:description" content="Live status for all Kiri services." />
+  <meta name="twitter:card" content="summary" />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/style.css" />
+  <style>
+    /* ── Page shell ── */
+    .status-page {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 3rem clamp(1rem, 5vw, 2rem) 6rem;
+    }
+
+    .status-header { margin-bottom: 2rem; }
+    .status-header h1 { font-size: 1.6rem; font-weight: 800; margin-bottom: .25rem; }
+    .status-header p  { color: var(--muted); font-size: .875rem; }
+
+    /* ── Overall banner ── */
+    .overall-banner {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1.2rem 1.5rem;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      margin-bottom: 2rem;
+      transition: border-color .3s, background .3s;
+    }
+    .overall-banner.operational { border-color: rgba(34,197,94,.3);  background: rgba(34,197,94,.05); }
+    .overall-banner.degraded    { border-color: rgba(245,158,11,.3);  background: rgba(245,158,11,.05); }
+    .overall-banner.outage      { border-color: rgba(239,68,68,.3);   background: rgba(239,68,68,.05); }
+    .overall-banner.maintenance { border-color: rgba(59,130,246,.3);  background: rgba(59,130,246,.05); }
+
+    .overall-icon {
+      width: 40px; height: 40px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; font-size: 1.2rem;
+    }
+    .operational  .overall-icon { background: rgba(34,197,94,.15); }
+    .degraded     .overall-icon { background: rgba(245,158,11,.15); }
+    .outage       .overall-icon { background: rgba(239,68,68,.15); }
+    .maintenance  .overall-icon { background: rgba(59,130,246,.15); }
+
+    .overall-text strong {
+      display: block; font-size: 1.1rem; font-weight: 700;
+    }
+    .overall-text span { color: var(--muted); font-size: .8rem; }
+
+    .overall-badge {
+      margin-left: auto;
+      font-size: .72rem; font-weight: 700; letter-spacing: .05em;
+      text-transform: uppercase; padding: .3rem .8rem; border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .operational .overall-badge  { background: rgba(34,197,94,.15);  color: #4ade80; }
+    .degraded    .overall-badge  { background: rgba(245,158,11,.15); color: #fbbf24; }
+    .outage      .overall-badge  { background: rgba(239,68,68,.15);  color: #f87171; }
+    .maintenance .overall-badge  { background: rgba(59,130,246,.15); color: #93c5fd; }
+    html.light .operational .overall-badge { color: #16a34a; }
+    html.light .degraded    .overall-badge { color: #d97706; }
+    html.light .outage      .overall-badge { color: #dc2626; }
+    html.light .maintenance .overall-badge { color: #2563eb; }
+
+    /* ── Services grid ── */
+    .services-label {
+      font-size: .7rem; font-weight: 700; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--muted);
+      margin-bottom: .75rem;
+    }
+    .services-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: .75rem;
+      margin-bottom: 2.5rem;
+    }
+    @media (max-width: 560px) { .services-grid { grid-template-columns: 1fr; } }
+
+    .service-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.2rem;
+    }
+    .service-top {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: .6rem;
+    }
+    .service-name {
+      font-size: .8rem; font-weight: 600; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .06em;
+    }
+    .svc-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted); flex-shrink: 0;
+      transition: background .3s, box-shadow .3s;
+    }
+    .svc-dot.operational  { background: #22c55e; box-shadow: 0 0 6px #22c55e80; }
+    .svc-dot.degraded     { background: #f59e0b; box-shadow: 0 0 6px #f59e0b80; }
+    .svc-dot.outage       { background: #ef4444; box-shadow: 0 0 6px #ef444480; }
+    .svc-dot.maintenance  { background: #3b82f6; box-shadow: 0 0 6px #3b82f680; }
+    .svc-dot.unknown      { background: var(--muted); }
+
+    .service-status-text {
+      font-size: .95rem; font-weight: 700; color: var(--text);
+      margin-bottom: .2rem;
+    }
+    .service-latency {
+      font-size: .75rem; color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .service-latency.good   { color: #4ade80; }
+    .service-latency.ok     { color: #fbbf24; }
+    .service-latency.slow   { color: #f87171; }
+    html.light .service-latency.good { color: #16a34a; }
+    html.light .service-latency.ok   { color: #d97706; }
+    html.light .service-latency.slow { color: #dc2626; }
+
+    /* ── Section header ── */
+    .section-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+    .section-hdr-title {
+      font-size: .7rem; font-weight: 700; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .section-hdr-badge {
+      font-size: .7rem; font-weight: 700; padding: .2rem .6rem;
+      border-radius: 999px; background: var(--accent-dim);
+      color: var(--accent-light); display: none;
+    }
+    .section-hdr-badge.visible { display: inline-block; }
+
+    /* ── No incidents ── */
+    .no-incidents {
+      text-align: center;
+      padding: 2.5rem 1rem;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+    .no-incidents-icon { font-size: 2rem; margin-bottom: .75rem; }
+
+    /* ── Incident card ── */
+    .incident-list { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 2.5rem; }
+
+    .incident-card {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg2);
+      overflow: hidden;
+    }
+    .incident-bar {
+      height: 3px; width: 100%;
+    }
+    .incident-bar.info     { background: #3b82f6; }
+    .incident-bar.warning  { background: #f59e0b; }
+    .incident-bar.critical { background: #ef4444; }
+
+    .incident-body { padding: 1rem 1.2rem; }
+    .incident-top {
+      display: flex; align-items: flex-start; gap: .75rem;
+      margin-bottom: .5rem;
+    }
+    .incident-title {
+      font-weight: 700; font-size: .95rem; flex: 1;
+    }
+    .incident-status-badge {
+      font-size: .65rem; font-weight: 700; letter-spacing: .05em;
+      text-transform: uppercase; padding: .22rem .6rem; border-radius: 999px;
+      flex-shrink: 0; margin-top: 2px;
+    }
+    .badge-investigating { background: rgba(239,68,68,.15);  color: #f87171; }
+    .badge-identified    { background: rgba(245,158,11,.15); color: #fbbf24; }
+    .badge-monitoring    { background: rgba(59,130,246,.15); color: #93c5fd; }
+    .badge-resolved      { background: rgba(34,197,94,.15);  color: #4ade80; }
+    html.light .badge-investigating { color: #dc2626; }
+    html.light .badge-identified    { color: #d97706; }
+    html.light .badge-monitoring    { color: #2563eb; }
+    html.light .badge-resolved      { color: #16a34a; }
+
+    .incident-desc  { color: var(--muted); font-size: .875rem; line-height: 1.6; margin-bottom: .5rem; }
+    .incident-meta  { font-size: .75rem; color: var(--muted); opacity: .7; }
+
+    /* ── Past incidents toggle ── */
+    .past-toggle {
+      background: none; border: 1px solid var(--border); border-radius: 8px;
+      color: var(--muted); font-size: .8rem; font-weight: 600;
+      padding: .5rem 1rem; cursor: pointer; font-family: inherit;
+      transition: color .2s, border-color .2s;
+      display: flex; align-items: center; gap: .4rem;
+    }
+    .past-toggle:hover { color: var(--text); border-color: var(--accent-border); }
+    .past-toggle svg { transition: transform .25s; }
+    .past-toggle.open svg { transform: rotate(180deg); }
+
+    #past-list { display: none; }
+    #past-list.past-list-open { display: flex; flex-direction: column; gap: .75rem; margin-top: .75rem; }
+
+    /* ── Footer row ── */
+    .status-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 2rem; border-top: 1px solid var(--border);
+      font-size: .8rem; color: var(--muted);
+    }
+    .status-footer a { color: var(--muted); text-decoration: none; transition: color .2s; }
+    .status-footer a:hover { color: var(--text); }
+    .refresh-info { display: flex; align-items: center; gap: .4rem; }
+    .refresh-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: #22c55e; animation: refreshPulse 2s ease-in-out infinite;
+    }
+    @keyframes refreshPulse {
+      0%,100% { opacity: 1; } 50% { opacity: .3; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="nav-logo">
+    <span class="nav-logo-dot"></span>
+    Kiri
+  </a>
+  <div class="nav-links"></div>
+  <div id="nav-mob-items" style="display:none">
+    <a href="/">Home</a>
+    <a href="/obfuscate">Try It</a>
+    <a href="/faq">FAQ</a>
+    <a href="/status" class="active">Status</a>
+    <a href="/changelog">Changelog</a>
+    <a href="/tos">TOS</a>
+    <a href="/privacy">Privacy</a>
+    <a href="https://discord.gg/6Jbr4QgFRZ" target="_blank" class="nav-discord"><svg width="13" height="11" viewBox="-0.5 2 15.2 12.5" overflow="visible" fill="currentColor" aria-hidden="true"><path d="M13.545 2.907a13.227 13.227 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.19 12.19 0 0 0-3.658 0 8.258 8.258 0 0 0-.412-.833.051.051 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.041.041 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032c.001.014.01.028.021.037a13.276 13.276 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019 8.999 8.999 0 0 0 .779-1.267.05.05 0 0 0-.028-.069 8.765 8.765 0 0 1-1.248-.595.05.05 0 0 1-.005-.083c.084-.063.168-.129.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.052.052 0 0 1 .053.007c.08.066.164.132.248.195a.051.051 0 0 1-.004.083 8.254 8.254 0 0 1-1.249.594.05.05 0 0 0-.03.07c.24.465.515.909.817 1.267a.05.05 0 0 0 .056.019 13.235 13.235 0 0 0 4.001-2.02.049.049 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.034.034 0 0 0-.02-.019zm-8.198 7.307c-.789 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612zm5.316 0c-.788 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612z"/></svg>Discord</a>
+  </div>
+  <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme"></button>
+  <button class="hamburger" id="hamburger" aria-label="Open menu"><span></span><span></span><span></span></button>
+  <a href="/auth/login" class="nav-cta" id="nav-login-btn">Login</a>
+</nav>
+
+<main>
+<div class="status-page" style="padding-top: calc(64px + 3rem);">
+
+  <div class="status-header">
+    <h1>System Status</h1>
+    <p>Live health for all Kiri services.</p>
+  </div>
+
+  <!-- Overall banner -->
+  <div class="overall-banner loading" id="overall-banner">
+    <div class="overall-icon" id="overall-icon">⋯</div>
+    <div class="overall-text">
+      <strong id="overall-text">Checking…</strong>
+      <span id="overall-sub">Fetching status</span>
+    </div>
+    <div class="overall-badge" id="overall-badge">—</div>
+  </div>
+
+  <!-- Services -->
+  <div class="services-label">Services</div>
+  <div class="services-grid">
+    <div class="service-card" id="svc-website">
+      <div class="service-top">
+        <span class="service-name">Website</span>
+        <span class="svc-dot unknown" id="dot-website"></span>
+      </div>
+      <div class="service-status-text" id="svc-website-status">—</div>
+      <div class="service-latency" id="svc-website-latency">Checking…</div>
+    </div>
+    <div class="service-card" id="svc-api">
+      <div class="service-top">
+        <span class="service-name">API</span>
+        <span class="svc-dot unknown" id="dot-api"></span>
+      </div>
+      <div class="service-status-text" id="svc-api-status">—</div>
+      <div class="service-latency" id="svc-api-latency">Checking…</div>
+    </div>
+    <div class="service-card" id="svc-bot">
+      <div class="service-top">
+        <span class="service-name">Discord Bot</span>
+        <span class="svc-dot unknown" id="dot-bot"></span>
+      </div>
+      <div class="service-status-text" id="svc-bot-status">—</div>
+      <div class="service-latency" id="svc-bot-latency">Checking…</div>
+    </div>
+  </div>
+
+  <!-- Active incidents -->
+  <div class="section-hdr">
+    <div class="section-hdr-title">Active Incidents</div>
+    <div class="section-hdr-badge" id="active-badge"></div>
+  </div>
+  <div id="active-incidents-wrap">
+    <div class="no-incidents">
+      <div class="no-incidents-icon">✓</div>
+      No active incidents
+    </div>
+  </div>
+
+  <!-- Past incidents -->
+  <div style="margin-top:2rem;">
+    <div class="section-hdr">
+      <div class="section-hdr-title">Past Incidents</div>
+    </div>
+    <div id="past-incidents-wrap">
+      <div class="no-incidents" style="font-size:.85rem; padding:1.5rem;">
+        No incident history yet
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="status-footer" style="margin-top:2.5rem;">
+    <a href="/">← Back to Kiri</a>
+    <div class="refresh-info">
+      <div class="refresh-dot"></div>
+      <span id="last-checked">Refreshes every 30s</span>
+    </div>
+  </div>
+
+</div>
+</main>
+
+<script src="/assets/app.js"></script>
+<script src="/assets/status.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "generator": "dense",
+  "rules": [
+    { "rule": "remove_types" },
+    { "rule": "remove_compound_assignment" },
+    { "rule": "remove_interpolated_string" },
+    { "rule": "remove_if_expression" },
+    { "rule": "remove_nil_declaration" },
+    { "rule": "remove_empty_do" },
+    { "rule": "compute_expression" },
+    { "rule": "convert_index_to_field" },
+    { "rule": "filter_after_early_return" },
+    { "rule": "remove_unused_variable" },
+    { "rule": "remove_unused_if_branch" },
+    { "rule": "remove_function_call_parens" },
+    { "rule": "group_local_assignment" },
+    { "rule": "convert_local_function_to_assign" },
+    { "rule": "remove_method_definition" }
+  ]
+}

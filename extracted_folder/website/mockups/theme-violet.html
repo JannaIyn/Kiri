@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Light Theme — Soft Violet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/style.css" />
+  <style>
+    /* ── Soft Violet: cohesive with dark mode's purple identity ── */
+    html.light {
+      --bg:            #faf8ff;
+      --bg2:           #f0ecff;
+      --bg3:           #e4dbff;
+      --card:          #ffffff;
+      --card2:         #f7f4ff;
+      --text:          #180f2e;
+      --muted:         #6b5c8a;
+      --border:        rgba(24,15,46,0.09);
+      --border-bright: rgba(24,15,46,0.15);
+      --shadow:        0 2px 12px rgba(24,15,46,0.08);
+      --shadow-lg:     0 12px 40px rgba(24,15,46,0.12), 0 2px 8px rgba(24,15,46,0.06);
+      --accent:        #7c3aed;
+      --accent2:       #6d28d9;
+      --accent-light:  #8b5cf6;
+      --accent-dim:    rgba(124,58,237,0.09);
+      --accent-border: rgba(124,58,237,0.22);
+      --accent-glow:   rgba(124,58,237,0.30);
+      --green:         #10b981;
+      --red:           #ef4444;
+    }
+    html.light nav {
+      background: rgba(250,248,255,0.94);
+      border-bottom-color: rgba(24,15,46,0.08);
+      box-shadow: 0 1px 0 rgba(124,58,237,0.08), 0 4px 24px rgba(24,15,46,0.06);
+      backdrop-filter: blur(24px) saturate(180%);
+    }
+    html.light .nav-links a { color: #6b5c8a; }
+    html.light .nav-links a:hover, html.light .nav-links a.active { color: #180f2e; }
+    html.light .nav-discord { background: rgba(124,58,237,0.07); border-color: rgba(124,58,237,0.22); color: #7c3aed !important; }
+    html.light .nav-discord:hover { background: rgba(124,58,237,0.14) !important; }
+    html.light .nav-cta { background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); box-shadow: 0 0 18px rgba(124,58,237,0.4); }
+    html.light .nav-cta:hover { box-shadow: 0 0 28px rgba(124,58,237,0.65); }
+    html.light .nav-logo-dot { background: #8b5cf6; box-shadow: 0 0 8px #8b5cf6, 0 0 16px rgba(139,92,246,0.5); }
+    html.light body::after {
+      background:
+        radial-gradient(ellipse 65% 45% at 10% 25%, rgba(124,58,237,0.07) 0%, transparent 65%),
+        radial-gradient(ellipse 55% 40% at 90% 75%, rgba(139,92,246,0.05) 0%, transparent 65%),
+        radial-gradient(ellipse 90% 25% at 50% 0%, rgba(124,58,237,0.10) 0%, transparent 55%);
+    }
+    html.light #matrix-bg { opacity: 0.15; mix-blend-mode: multiply; filter: hue-rotate(180deg); }
+    html.light .ambient-orb { opacity: 0.4; }
+    html.light .hero {
+      background: radial-gradient(ellipse 90% 60% at 50% -5%, rgba(124,58,237,0.12) 0%, transparent 65%);
+    }
+    html.light .hero-title {
+      background: linear-gradient(135deg, #180f2e 5%, #6d28d9 45%, #7c3aed 70%, #a855f7 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; filter: none;
+    }
+    html.light .hero-sub { color: #6b5c8a; }
+    html.light .hero-badge {
+      background: rgba(124,58,237,0.08);
+      border-color: rgba(124,58,237,0.22);
+      color: #6d28d9;
+      box-shadow: 0 2px 12px rgba(124,58,237,0.10), inset 0 1px 0 rgba(255,255,255,0.9);
+      backdrop-filter: none;
+    }
+    html.light .hero-badge-dot { background: #10b981; }
+    html.light .hero-stats > div {
+      background: rgba(255,255,255,0.85);
+      border-color: rgba(124,58,237,0.12);
+      box-shadow: 0 2px 16px rgba(24,15,46,0.06), 0 0 0 1px rgba(255,255,255,0.8) inset;
+      backdrop-filter: none;
+    }
+    html.light .hero-stats > div:hover {
+      border-color: rgba(124,58,237,0.28);
+      background: #ffffff;
+      box-shadow: 0 6px 24px rgba(124,58,237,0.12);
+    }
+    html.light .hero-stat-num { color: #6d28d9; text-shadow: none; }
+    html.light .hero-stat-lbl { color: #6b5c8a; }
+    html.light .btn-primary { background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); box-shadow: 0 0 28px rgba(124,58,237,.45), 0 4px 16px rgba(0,0,0,.25); }
+    html.light .btn-primary:hover { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); box-shadow: 0 0 44px rgba(124,58,237,.70), 0 6px 24px rgba(0,0,0,.35); }
+    html.light .btn-secondary {
+      background: rgba(255,255,255,0.92);
+      border-color: rgba(24,15,46,0.13);
+      color: #180f2e;
+      box-shadow: 0 2px 8px rgba(24,15,46,0.06), inset 0 1px 0 rgba(255,255,255,0.95);
+    }
+    html.light .btn-secondary:hover { border-color: rgba(124,58,237,0.35); background: rgba(124,58,237,0.06); color: #6d28d9; }
+    html.light .card {
+      background: #ffffff;
+      border-color: rgba(24,15,46,0.07);
+      box-shadow: 0 1px 4px rgba(24,15,46,0.05), 0 4px 16px rgba(24,15,46,0.04);
+      backdrop-filter: none;
+    }
+    html.light .card::before { background: linear-gradient(135deg, rgba(124,58,237,0.05) 0%, transparent 55%); }
+    html.light .card:hover { border-color: rgba(124,58,237,0.22); box-shadow: 0 12px 36px rgba(24,15,46,0.10), 0 0 0 1px rgba(124,58,237,0.10), 0 0 24px rgba(124,58,237,0.07); }
+    html.light .card-icon { background: linear-gradient(135deg, rgba(124,58,237,0.10) 0%, rgba(124,58,237,0.04) 100%); border-color: rgba(124,58,237,0.18); box-shadow: 0 0 12px rgba(124,58,237,0.10), inset 0 1px 0 rgba(255,255,255,0.8); }
+    html.light .card:hover .card-icon { box-shadow: 0 0 20px rgba(124,58,237,0.22), inset 0 1px 0 rgba(255,255,255,0.9); }
+    html.light .card-shimmer { opacity: 0; }
+    html.light .section-label { color: #7c3aed; }
+    html.light .section-label::before { background: #7c3aed; box-shadow: none; }
+    html.light .glow-divider { background: linear-gradient(90deg, transparent 0%, rgba(124,58,237,0.18) 20%, rgba(124,58,237,0.5) 50%, rgba(124,58,237,0.18) 80%, transparent 100%); }
+    html.light .glow-divider::after { display: none; }
+    html.light .step::before { background: rgba(124,58,237,0.07); border-color: rgba(124,58,237,0.2); color: #7c3aed; box-shadow: 0 0 8px rgba(124,58,237,0.08); }
+    html.light .step:hover::before { box-shadow: 0 0 16px rgba(124,58,237,0.22); }
+    html.light .platform-badge { background: #ffffff; border-color: rgba(24,15,46,0.09); box-shadow: 0 1px 6px rgba(24,15,46,0.05); }
+    html.light .platform-badge:hover { border-color: rgba(16,185,129,0.35); box-shadow: 0 4px 14px rgba(16,185,129,0.12); }
+    html.light .platform-dot { background: #10b981; box-shadow: 0 0 6px rgba(16,185,129,0.6); }
+    html.light .price-card { background: #ffffff; border-color: rgba(24,15,46,0.07); box-shadow: 0 2px 8px rgba(24,15,46,0.05); backdrop-filter: none; }
+    html.light .price-card:hover { box-shadow: 0 12px 40px rgba(24,15,46,0.10), 0 0 0 1px rgba(124,58,237,0.10); border-color: rgba(124,58,237,0.18); }
+    html.light .price-card.featured {
+      background: linear-gradient(#ffffff, #ffffff) padding-box,
+                  linear-gradient(135deg, rgba(124,58,237,0.55) 0%, rgba(139,92,246,0.2) 50%, rgba(109,40,217,0.45) 100%) border-box;
+      box-shadow: 0 4px 24px rgba(124,58,237,0.14), 0 0 0 1px rgba(124,58,237,0.06) inset;
+    }
+    html.light .price-badge { background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); box-shadow: 0 0 20px rgba(124,58,237,0.55); }
+    html.light .price-amount { color: #7c3aed; }
+    html.light .cta-banner {
+      background: linear-gradient(#ffffff, #ffffff) padding-box,
+                  linear-gradient(135deg, rgba(124,58,237,0.45) 0%, rgba(139,92,246,0.18) 50%, rgba(109,40,217,0.4) 100%) border-box;
+      box-shadow: 0 8px 40px rgba(124,58,237,0.10), 0 2px 8px rgba(24,15,46,0.06);
+    }
+    html.light .cta-banner::after { background: linear-gradient(90deg, transparent, rgba(124,58,237,0.35) 30%, rgba(124,58,237,0.5) 50%, rgba(124,58,237,0.35) 70%, transparent); }
+    html.light .tab-btn.active { background: rgba(124,58,237,0.08); border-color: rgba(124,58,237,0.22); color: #7c3aed; }
+    html.light footer { border-top-color: rgba(24,15,46,0.07); background: linear-gradient(0deg, rgba(124,58,237,0.04) 0%, transparent 100%); }
+    html.light pre, html.light code { background: #f0ecff; border-color: rgba(24,15,46,0.09); color: #3b1f6b; }
+    html.light .badge-purple { background: rgba(124,58,237,0.09); color: #7c3aed; border-color: rgba(124,58,237,0.22); }
+    html.light ::selection { background: rgba(124,58,237,0.25); }
+  </style>
+</head>
+<body>
+<nav>
+  <a href="#" class="nav-logo"><span class="nav-logo-dot"></span>Kiri</a>
+  <div class="nav-links">
+    <a href="#" class="active">Home</a>
+    <a href="#">Try It</a>
+    <a href="#">FAQ</a>
+    <a href="#">Changelog</a>
+  </div>
+  <button class="theme-toggle" style="color:#6b5c8a;border-color:rgba(24,15,46,0.12)">☀</button>
+  <a href="#" class="nav-cta">Login</a>
+</nav>
+
+<main>
+<section class="hero">
+  <div style="position:relative;z-index:1;width:100%;max-width:900px;text-align:center;padding:4rem 1.5rem;">
+    <div class="hero-badge">
+      <span class="hero-badge-dot"></span>
+      1.0.0 beta — Now with REST API
+    </div>
+    <h1 class="hero-title">Professional Lua<br>Obfuscation</h1>
+    <p class="hero-sub">19-layer protection with a custom virtual machine, anti-tamper gate, and per-build opcode permutation. Built for Roblox executors, FiveM, and beyond.</p>
+    <div class="hero-btns">
+      <a href="#" class="btn-primary">🔒 Try the Obfuscator</a>
+      <a href="#" class="btn-secondary">Join Discord</a>
+    </div>
+    <div class="hero-stats">
+      <div><span class="hero-stat-num">67+</span><span class="hero-stat-lbl">Scripts Obfuscated</span></div>
+      <div><span class="hero-stat-num">19</span><span class="hero-stat-lbl">Protection Layers</span></div>
+      <div><span class="hero-stat-num">9</span><span class="hero-stat-lbl">Supported Platforms</span></div>
+      <div><span class="hero-stat-num">90s</span><span class="hero-stat-lbl">Max Processing Time</span></div>
+    </div>
+  </div>
+</section>
+
+<hr class="glow-divider" />
+
+<section class="section" style="padding-top:3.5rem;padding-bottom:3.5rem">
+  <p class="section-label">Why Kiri</p>
+  <h2 class="section-title">Built different.<br>Protected for real.</h2>
+  <p class="section-sub">Every build is unique. Every layer is designed to break static analysis, dynamic tracing, and devirtualization.</p>
+  <div class="cards cards-3 mt-8">
+    <div class="card"><div class="card-icon">🔒</div><div class="card-title">Custom Virtual Machine</div><div class="card-text">Your script compiles to a proprietary stack-based bytecode executed by a per-build VM. No Lua source reconstructed at runtime.</div></div>
+    <div class="card"><div class="card-icon">🔀</div><div class="card-title">Per-Build Permutation</div><div class="card-text">49 opcodes remapped to a random permutation each build. Two obfuscations of the same script are completely different.</div></div>
+    <div class="card"><div class="card-icon">🛡</div><div class="card-title">Anti-Tamper Gate</div><div class="card-text">18 runtime checks for debuggers, hooked stdlib functions, and Roblox environment integrity. Wrong environment = failed decryption.</div></div>
+    <div class="card"><div class="card-icon">⚡</div><div class="card-title">Control Flow Flattening</div><div class="card-text">All function bodies converted to while/state-machine loops with dead blocks, opaque predicates, and basic-block shuffling.</div></div>
+    <div class="card"><div class="card-icon">🔑</div><div class="card-title">String Encryption</div><div class="card-text">Every string constant RC4-encrypted individually with a random per-string salt. Constants stay ciphertext until first use.</div></div>
+    <div class="card"><div class="card-icon">💻</div><div class="card-title">Luau Support</div><div class="card-text">Full Luau syntax: type annotations, compound assignment, if expressions, string interpolation, generalized iteration.</div></div>
+  </div>
+</section>
+
+<hr class="glow-divider" />
+
+<section class="section" style="padding-top:3.5rem;padding-bottom:3.5rem">
+  <p class="section-label">Plans</p>
+  <h2 class="section-title">Start free.<br>Upgrade when you're ready.</h2>
+  <div class="pricing-grid">
+    <div class="price-card">
+      <div class="price-name">Free</div>
+      <div class="price-amount">$0 <span>/ forever</span></div>
+      <div class="price-desc">For developers who want solid protection without commitment.</div>
+      <ul class="price-features">
+        <li>5 obfuscations per day</li>
+        <li>Level 1 — Basic protection</li>
+        <li>All 19 protection layers</li>
+        <li>Luau syntax support</li>
+        <li class="no">Level 3 — Ultra protection</li>
+        <li class="no">Permanent file storage</li>
+      </ul>
+      <a href="#" class="btn-secondary" style="display:flex;align-items:center;justify-content:center;margin-top:1.5rem;padding:.75rem;">Join Discord to Start</a>
+    </div>
+    <div class="price-card featured">
+      <div class="price-badge">PREMIUM</div>
+      <div class="price-name">Premium</div>
+      <div class="price-amount">Key-based <span>via Discord</span></div>
+      <div class="price-desc">For professionals who need maximum protection and no limits.</div>
+      <ul class="price-features">
+        <li>Unlimited obfuscations</li>
+        <li>Level 3 — Ultra protection</li>
+        <li>All 19 protection layers</li>
+        <li>5 Darklua modes</li>
+        <li>Permanent file storage</li>
+        <li>Priority support</li>
+      </ul>
+      <a href="#" class="btn-primary" style="display:flex;align-items:center;justify-content:center;margin-top:1.5rem;padding:.75rem;">Get Premium on Discord</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-logo"><span class="nav-logo-dot"></span> Kiri</div>
+    <div class="footer-links">
+      <a href="#">Home</a><a href="#">Obfuscator</a><a href="#">FAQ</a><a href="#">Terms</a><a href="#">Privacy</a>
+    </div>
+    <div class="footer-copy">© 2026 Kiri · 1.0.0 beta · All rights reserved.</div>
+  </div>
+</footer>
+</body>
+</html>
