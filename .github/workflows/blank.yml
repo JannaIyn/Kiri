@@ -11,8 +11,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract zip
         run: |
-          unzip archive.zip -d extracted_folder/
-          rm archive.zip
+          unzip -o path/to/archive.zip
+          rm path/to/archive.zip
       - name: Commit changes
         run: |
           git config user.name "github-actions[bot]"
