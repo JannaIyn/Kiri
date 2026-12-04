@@ -1,8 +1,0 @@
-{
-  "generator": "dense",
-  "rules": [
-    { "rule": "remove_comments" },
-    { "rule": "remove_spaces" },
-    { "rule": "rename_variables" }
-  ]
-}
