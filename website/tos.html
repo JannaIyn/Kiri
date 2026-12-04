@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Service — Kiri</title>
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' fonts.googleapis.com 'unsafe-inline'; font-src fonts.gstatic.com; script-src 'self'; img-src 'self' data: https://cdn.discordapp.com; connect-src 'self';" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Terms of Service — Kiri" />
+  <meta property="og:description" content="Terms of service for Kiri." />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Terms of Service — Kiri" />
+  <meta name="twitter:description" content="Terms of service for Kiri." />
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/style.css" />
+  <script src="/assets/theme-init.js"></script>
+</head>
+<body>
+
+<nav>
+  <a href="/" class="nav-logo">
+    <span class="nav-logo-dot"></span>
+    Kiri
+  </a>
+  <div class="nav-links"></div>
+  <div id="nav-mob-items" style="display:none">
+    <a href="/">Home</a>
+    <a href="/obfuscate">Try It</a>
+    <a href="/faq">FAQ</a>
+    <a href="/status">Status</a>
+    <a href="/changelog">Changelog</a>
+    <a href="/tos">TOS</a>
+    <a href="/privacy">Privacy</a>
+    <a href="https://discord.gg/6Jbr4QgFRZ" target="_blank" class="nav-discord"><svg width="13" height="11" viewBox="-0.5 2 15.2 12.5" overflow="visible" fill="currentColor" aria-hidden="true"><path d="M13.545 2.907a13.227 13.227 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.19 12.19 0 0 0-3.658 0 8.258 8.258 0 0 0-.412-.833.051.051 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.041.041 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032c.001.014.01.028.021.037a13.276 13.276 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019 8.999 8.999 0 0 0 .779-1.267.05.05 0 0 0-.028-.069 8.765 8.765 0 0 1-1.248-.595.05.05 0 0 1-.005-.083c.084-.063.168-.129.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.052.052 0 0 1 .053.007c.08.066.164.132.248.195a.051.051 0 0 1-.004.083 8.254 8.254 0 0 1-1.249.594.05.05 0 0 0-.03.07c.24.465.515.909.817 1.267a.05.05 0 0 0 .056.019 13.235 13.235 0 0 0 4.001-2.02.049.049 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.034.034 0 0 0-.02-.019zm-8.198 7.307c-.789 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612zm5.316 0c-.788 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612z"/></svg>Discord</a>
+  </div>
+  <button class="theme-toggle" id="theme-toggle" aria-label="Toggle theme"></button>
+  <button class="hamburger" id="hamburger" aria-label="Open menu"><span></span><span></span><span></span></button>
+  <a href="/auth/login" class="nav-cta" id="nav-login-btn">Login</a>
+</nav>
+
+<main style="padding-top:64px;">
+<div class="prose" style="padding-top:3rem;">
+  <p class="section-label">Legal</p>
+  <h1>Terms of Service</h1>
+  <p class="prose-meta">Last updated: June 2026 · Effective immediately upon use of the Service.</p>
+
+  <p>Please read these Terms of Service ("Terms") carefully before using the Kiri service ("Service"), including its Discord bot, website, and REST API. By accessing or using the Service in any form, you agree to be bound by these Terms.</p>
+
+  <h2>1. Acceptance of Terms</h2>
+  <p>By using the Service, you confirm that you are at least 13 years of age (or the minimum age required in your jurisdiction) and that you agree to comply with these Terms. If you do not agree, you must stop using the Service immediately.</p>
+
+  <h2>2. Description of Service</h2>
+  <p>Kiri is a Lua source code protection tool that applies a series of transformations to user-supplied Lua scripts to make them difficult to reverse engineer. The Service is available via a Discord bot and a web interface backed by a REST API.</p>
+
+  <h2>3. Permitted Use</h2>
+  <p>You may use the Service only for lawful purposes and in accordance with these Terms. You agree to use the Service exclusively on scripts that you own or have explicit permission to obfuscate.</p>
+
+  <h2>4. Prohibited Use</h2>
+  <p>You may <strong>not</strong> use the Service to obfuscate scripts that:</p>
+  <ul>
+    <li>Contain malware, viruses, ransomware, or any destructive payload.</li>
+    <li>Exfiltrate data without user consent (e.g., webhook data stealers, keyloggers).</li>
+    <li>Contain hardcoded credentials, bot tokens, or authentication secrets belonging to others.</li>
+    <li>Attempt to exploit, crash, or perform denial-of-service attacks on any platform or service.</li>
+    <li>Violate the Terms of Service of any platform on which the obfuscated script will be deployed.</li>
+    <li>Are designed to harass, defraud, stalk, or harm individuals.</li>
+    <li>Constitute or facilitate illegal activity under applicable law.</li>
+  </ul>
+  <p>Submission of a prohibited script will result in permanent blacklisting from the Service without notice and may be reported to relevant authorities where required by law.</p>
+
+  <h2>5. Automated Scanning</h2>
+  <p>All submitted scripts are automatically scanned for patterns associated with malicious activity (including webhook exfiltration, remote execution, and token harvesting) before processing. Triggering a scan hit causes automatic blacklisting and logs the script for human review. We reserve the right to expand detection patterns at any time without notice.</p>
+
+  <h2>6. Rate Limits & Fair Use</h2>
+  <p>Free users are subject to a <strong>5 obfuscations per day</strong> limit and a <strong>5-minute cooldown</strong> between requests. Premium users have no such limits. We reserve the right to modify these limits at any time. Attempts to circumvent rate limits through multiple accounts or automated tooling are prohibited and will result in blacklisting.</p>
+
+  <h2>7. Premium Access & Keys</h2>
+  <p>Premium access is provided via time-limited keys issued by the Service operator. Keys are personal and non-transferable. Sharing, selling, or redistributing keys is prohibited and will result in immediate revocation of the key and blacklisting of all involved accounts. No refunds are issued for revoked keys used in violation of these Terms.</p>
+
+  <h2>8. API Access</h2>
+  <p>The Public API is a <strong>Premium-only</strong> feature launching with the full v2.0 release. Premium users will be issued a personal, randomly generated API endpoint tied to their account. This endpoint is personal and non-transferable. You are responsible for all activity that occurs through your endpoint. Do not share your endpoint publicly. If you believe your endpoint has been compromised, contact a server admin to have it regenerated.</p>
+
+  <h2>9. Intellectual Property</h2>
+  <p>The Service, including all software, algorithms, obfuscation techniques, and website content, is the exclusive property of the Kiri team. You retain full ownership of the scripts you submit. We make no claim to any rights over your input or output scripts.</p>
+
+  <h2>10. No Warranty</h2>
+  <p>The Service is provided <strong>"as is"</strong> and <strong>"as available"</strong> without any warranty of any kind, express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose, or non-infringement. We do not warrant that the Service will be uninterrupted, error-free, or that obfuscated output will be undetectable or secure against all possible analysis techniques.</p>
+
+  <h2>11. Limitation of Liability</h2>
+  <p>To the fullest extent permitted by applicable law, the Kiri team shall not be liable for any indirect, incidental, special, consequential, or punitive damages arising from your use of the Service or any output produced by it, even if advised of the possibility of such damages. Our total liability for any claim arising under these Terms shall not exceed the amount you paid for premium access in the 30 days preceding the claim.</p>
+
+  <h2>12. Indemnification</h2>
+  <p>You agree to indemnify, defend, and hold harmless the Kiri team from and against any claims, liabilities, damages, losses, and expenses (including legal fees) arising out of or in connection with your violation of these Terms, your scripts, or your use of the Service.</p>
+
+  <h2>13. Termination</h2>
+  <p>We reserve the right to suspend or terminate your access to the Service at any time, with or without notice, for any violation of these Terms or for any other reason at our sole discretion. Termination includes blacklisting your Discord user ID and revoking any premium keys or API tokens associated with your account.</p>
+
+  <h2>14. Changes to Terms</h2>
+  <p>We reserve the right to modify these Terms at any time. Continued use of the Service after changes are posted constitutes acceptance of the updated Terms. We will announce significant changes in our Discord server.</p>
+
+  <h2>15. Governing Law</h2>
+  <p>These Terms are governed by and construed in accordance with applicable law. Any disputes arising under these Terms shall be resolved through good-faith negotiation, and if unresolved, through binding arbitration or competent courts in the applicable jurisdiction.</p>
+
+  <h2>16. Contact</h2>
+  <p>For questions about these Terms, contact us via our <a href="https://discord.gg/6Jbr4QgFRZ">Discord server</a>.</p>
+
+  <hr />
+  <p style="font-size:.85rem;color:var(--muted);">By using Kiri, you acknowledge that you have read, understood, and agree to be bound by these Terms of Service.</p>
+</div>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-logo"><span class="nav-logo-dot"></span> Kiri</div>
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="/obfuscate">Obfuscator</a>
+      <a href="/faq">FAQ</a>
+      <a href="/status">Status</a>
+      <a href="/changelog">Changelog</a>
+      <a href="/tos">Terms</a>
+      <a href="/privacy">Privacy</a>
+      <a href="https://discord.gg/6Jbr4QgFRZ" target="_blank" class="nav-discord"><svg width="13" height="11" viewBox="-0.5 2 15.2 12.5" overflow="visible" fill="currentColor" aria-hidden="true"><path d="M13.545 2.907a13.227 13.227 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.19 12.19 0 0 0-3.658 0 8.258 8.258 0 0 0-.412-.833.051.051 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.041.041 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032c.001.014.01.028.021.037a13.276 13.276 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019 8.999 8.999 0 0 0 .779-1.267.05.05 0 0 0-.028-.069 8.765 8.765 0 0 1-1.248-.595.05.05 0 0 1-.005-.083c.084-.063.168-.129.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.052.052 0 0 1 .053.007c.08.066.164.132.248.195a.051.051 0 0 1-.004.083 8.254 8.254 0 0 1-1.249.594.05.05 0 0 0-.03.07c.24.465.515.909.817 1.267a.05.05 0 0 0 .056.019 13.235 13.235 0 0 0 4.001-2.02.049.049 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.034.034 0 0 0-.02-.019zm-8.198 7.307c-.789 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612zm5.316 0c-.788 0-1.438-.724-1.438-1.612 0-.889.637-1.613 1.438-1.613.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612z"/></svg>Discord</a>
+    </div>
+    <div class="footer-copy">© 2026 Kiri · 1.0.0 beta</div>
+  </div>
+</footer>
+
+<script src="/assets/matrix-bg.js"></script>
+<script src="/assets/effects.js"></script>
+<script src="/assets/guard.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,399 @@
+
+local M = {}
+
+function M.patch(vm_src, dec_src, N, opc_pool)
+    local mangle  = N.mangle
+    local obf_num = N.obf_num
+
+    vm_src = vm_src:gsub("__dpt__%[(%d+)%] = function%(__ins_v__%)", function(s)
+        local n = tonumber(s)
+        return "__dpt__[" .. opc_pool[n] .. "] = function(__ins_v__)"
+    end)
+    vm_src = vm_src:gsub("op == (%d+) then", function(s)
+        local n = tonumber(s)
+        return "op == " .. opc_pool[n] .. " then"
+    end)
+
+    vm_src = vm_src:gsub("__vm__",     N.NAME_VM_FN)
+    vm_src = vm_src:gsub("__env__",    N.NAME_ENV)
+    vm_src = vm_src:gsub("__main__",   N.NAME_PROTO)
+    vm_src = vm_src:gsub("__mk__",     N.NAME_MK)
+    vm_src = vm_src:gsub("__CHAR__",   N.NAME_CHAR)
+    vm_src = vm_src:gsub("__unpack__", N.NAME_UNPACK)
+    vm_src = vm_src:gsub("__select__", N.NAME_SELECT)
+    vm_src = vm_src:gsub("__typet__",  N.NAME_TYPET)
+    vm_src = vm_src:gsub("__next__",   N.NAME_NEXT)
+    vm_src = vm_src:gsub("__getmt__",  N.NAME_GETMT)
+    vm_src = vm_src:gsub("__box__",    N.NAME_BOX)
+    vm_src = vm_src:gsub("__btc__",    N.NAME_BTC)
+    vm_src = vm_src:gsub("__K__",      N.NAME_KFN)
+    vm_src = vm_src:gsub("__exec__",   N.NAME_EXEC)
+    vm_src = vm_src:gsub("__prt__",    N.NAME_PRT)
+    vm_src = vm_src:gsub("__code__",   N.NAME_CODE)
+    vm_src = vm_src:gsub("__consts__", N.NAME_CONSTS)
+    vm_src = vm_src:gsub("__protos__", N.NAME_PROTOS)
+    vm_src = vm_src:gsub("__stk__",    N.NAME_STK)
+    vm_src = vm_src:gsub("__mrk__",    N.NAME_MRK)
+    vm_src = vm_src:gsub("__loc__",    N.NAME_LOC)
+    vm_src = vm_src:gsub("__sp__",     N.NAME_SP)
+    vm_src = vm_src:gsub("__mp__",     N.NAME_MP)
+    vm_src = vm_src:gsub("__pc__",     N.NAME_PC)
+    vm_src = vm_src:gsub("__coden__",  N.NAME_CODEN)
+    vm_src = vm_src:gsub("__fld_e__",  N.NAME_FLD_E)
+    vm_src = vm_src:gsub("__fld_s__",  N.NAME_FLD_S)
+    vm_src = vm_src:gsub("__fld_n__",  N.NAME_FLD_N)
+    vm_src = vm_src:gsub("__fld_r__",  N.NAME_FLD_R)
+    vm_src = vm_src:gsub("__fld_np__", N.NAME_FLD_NP)
+    vm_src = vm_src:gsub("__fld_va__", N.NAME_FLD_VA)
+    vm_src = vm_src:gsub("__fld_k__",  N.NAME_FLD_K)
+    vm_src = vm_src:gsub("__fld_p__",  N.NAME_FLD_P)
+    vm_src = vm_src:gsub("__fld_c__",  N.NAME_FLD_C)
+    vm_src = vm_src:gsub("__slot_op__", tostring(N.SLOT_OP))
+    vm_src = vm_src:gsub("__slot_a__",  tostring(N.SLOT_A))
+    vm_src = vm_src:gsub("__slot_b__",  tostring(N.SLOT_B))
+    vm_src = vm_src:gsub("__slot_c__",  tostring(N.SLOT_C))
+    vm_src = vm_src:gsub("__kcache__", N.NAME_KCACHE)
+    vm_src = vm_src:gsub("__tc__",     N.NAME_TCONCAT)
+    vm_src = vm_src:gsub("__bxor__",   N.NAME_BXOR)
+
+    local VN = N._VN
+    vm_src = vm_src:gsub("__ret_n__",   VN.RETN)
+    vm_src = vm_src:gsub("__ret__",     VN.RET)
+    vm_src = vm_src:gsub("__dpt__",     VN.DPT)
+    vm_src = vm_src:gsub("__upvals__",  VN.UPVALS)
+    vm_src = vm_src:gsub("__varargs__", VN.VARARGS)
+    vm_src = vm_src:gsub("__args__",    VN.ARGS)
+    vm_src = vm_src:gsub("__ins_v__",   VN.VINST)
+    vm_src = vm_src:gsub("__op_v__",    VN.VOP)
+    vm_src = vm_src:gsub("__h_v__",     VN.VH)
+    vm_src = vm_src:gsub("__nrets_a__", VN.NRETA)
+    vm_src = vm_src:gsub("__nact__",    VN.NACT)
+    vm_src = vm_src:gsub("__fn_idx__",  VN.FNIDX)
+    vm_src = vm_src:gsub("__cargs__",   VN.CARGS)
+    vm_src = vm_src:gsub("__vrets__",   VN.VRETS)
+    vm_src = vm_src:gsub("__nargs__",   VN.VNARGS)
+    vm_src = vm_src:gsub("__nrets__",   VN.VNRETS)
+    vm_src = vm_src:gsub("__va_loc__",  VN.VALOCAL)
+    vm_src = vm_src:gsub("__n_args__",  VN.NARGS)
+    vm_src = vm_src:gsub("__closure__", VN.VCLOSURE)
+    vm_src = vm_src:gsub("__vupv__",    VN.VUPV)
+    vm_src = vm_src:gsub("__vpa__",     VN.VPA)
+    vm_src = vm_src:gsub("__desc__",    VN.VDESC)
+
+    vm_src = vm_src:gsub("__lbase_idx__", VN.LBASE_IDX)
+    vm_src = vm_src:gsub("__lb_getloc__", VN.LB_GETLOC)
+    vm_src = vm_src:gsub("__lb_setloc__", VN.LB_SETLOC)
+    vm_src = vm_src:gsub("__lv_jmpf__",   VN.LV_JMPF)
+    vm_src = vm_src:gsub("__lv_jmpt__",   VN.LV_JMPT)
+
+    do
+        local function make_styles(n, max_s)
+            local res = {}
+            for ii = 1, n do
+                local s
+                repeat s = math.random(max_s) until #res == 0 or s ~= res[#res]
+                res[ii] = s
+            end
+            return res
+        end
+        local arith_styles = make_styles(6, 4)
+        local cmp_styles   = make_styles(6, 4)
+        local ai, ci = 0, 0
+
+        local function gen_arith(op)
+            ai = ai + 1
+            local s = arith_styles[ai]
+            local S, P = N.NAME_STK, N.NAME_SP
+            if s == 1 then
+                local r = mangle()
+                return ("local %s=%s[%s];%s[%s]=nil;%s=%s-1;%s[%s]=%s[%s]%s%s")
+                    :format(r,S,P, S,P, P,P, S,P,S,P,op,r)
+            elseif s == 2 then
+                local l, r = mangle(), mangle()
+                return ("local %s,%s=%s[%s-1],%s[%s];%s[%s]=nil;%s=%s-1;%s[%s]=%s%s%s")
+                    :format(l,r,S,P,S,P, S,P, P,P, S,P,l,op,r)
+            elseif s == 3 then
+                return ("%s[%s-1]=%s[%s-1]%s%s[%s];%s[%s]=nil;%s=%s-1")
+                    :format(S,P, S,P,op,S,P, S,P, P,P)
+            else
+                local r = mangle()
+                return ("local %s=%s[%s];%s=%s-1;%s[%s]=%s[%s]%s%s;%s[%s+1]=nil")
+                    :format(r,S,P, P,P, S,P,S,P,op,r, S,P)
+            end
+        end
+
+        local function gen_cmp(op)
+            ci = ci + 1
+            local s = cmp_styles[ci]
+            local S, P = N.NAME_STK, N.NAME_SP
+            if s == 1 then
+                local r = mangle()
+                return ("local %s=%s[%s];%s[%s]=nil;%s=%s-1;%s[%s]=(%s[%s]%s%s)")
+                    :format(r,S,P, S,P, P,P, S,P,S,P,op,r)
+            elseif s == 2 then
+                local l, r = mangle(), mangle()
+                return ("local %s,%s=%s[%s-1],%s[%s];%s[%s]=nil;%s=%s-1;%s[%s]=%s%s%s")
+                    :format(l,r,S,P,S,P, S,P, P,P, S,P,l,op,r)
+            elseif s == 3 then
+                local res = mangle()
+                return ("local %s=%s[%s-1]%s%s[%s];%s[%s]=nil;%s=%s-1;%s[%s]=%s")
+                    :format(res,S,P,op,S,P, S,P, P,P, S,P,res)
+            else
+                local r = mangle()
+                return ("local %s=%s[%s];%s=%s-1;%s[%s]=(%s[%s]%s%s);%s[%s+1]=nil")
+                    :format(r,S,P, P,P, S,P,S,P,op,r, S,P)
+            end
+        end
+
+        vm_src = vm_src:gsub("__BODY_ADD__", function() return gen_arith("+")  end)
+        vm_src = vm_src:gsub("__BODY_SUB__", function() return gen_arith("-")  end)
+        vm_src = vm_src:gsub("__BODY_MUL__", function() return gen_arith("*")  end)
+        vm_src = vm_src:gsub("__BODY_DIV__", function() return gen_arith("/")  end)
+        vm_src = vm_src:gsub("__BODY_MOD__", function() return gen_arith("%")  end)
+        vm_src = vm_src:gsub("__BODY_POW__", function() return gen_arith("^")  end)
+        vm_src = vm_src:gsub("__BODY_EQ__",  function() return gen_cmp("==")   end)
+        vm_src = vm_src:gsub("__BODY_NEQ__", function() return gen_cmp("~=")   end)
+        vm_src = vm_src:gsub("__BODY_LT__",  function() return gen_cmp("<")    end)
+        vm_src = vm_src:gsub("__BODY_LE__",  function() return gen_cmp("<=")   end)
+        vm_src = vm_src:gsub("__BODY_GT__",  function() return gen_cmp(">")    end)
+        vm_src = vm_src:gsub("__BODY_GE__",  function() return gen_cmp(">=")   end)
+    end
+
+    vm_src = vm_src:gsub("__lcached__",   VN.LCACHED)
+    vm_src = vm_src:gsub("__lresult__",   VN.LRESULT)
+    vm_src = vm_src:gsub("__lnum__",      VN.LNUM)
+    vm_src = vm_src:gsub("__loffset__",   VN.LOFFSET)
+    vm_src = vm_src:gsub("__llimit__",    VN.LLIMIT)
+    vm_src = vm_src:gsub("__lnvars__",    VN.LNVARS)
+    vm_src = vm_src:gsub("__lparts__",    VN.LPARTS)
+    vm_src = vm_src:gsub("__lctrl__",     VN.LCTRL)
+    vm_src = vm_src:gsub("__lrets__",     VN.LRETS)
+    vm_src = vm_src:gsub("__linit__",     VN.LINIT)
+    vm_src = vm_src:gsub("__lslot__",     VN.LSLOT)
+    vm_src = vm_src:gsub("__lbase__",     VN.LBASE)
+    vm_src = vm_src:gsub("__lkind__",     VN.LKIND)
+    vm_src = vm_src:gsub("__lstep__",     VN.LSTEP)
+    vm_src = vm_src:gsub("__lcont__",     VN.LCONT)
+    vm_src = vm_src:gsub("__lmkl__",      VN.LMKL)
+    vm_src = vm_src:gsub("__lmkb__",      VN.LMKB)
+    vm_src = vm_src:gsub("__lsalt__",     VN.LSALT)
+    vm_src = vm_src:gsub("__lsb__",       VN.LSB)
+    vm_src = vm_src:gsub("__lderv__",     VN.LDERV)
+    vm_src = vm_src:gsub("__lR__",        VN.LRTAB)
+    vm_src = vm_src:gsub("__lr1__",       VN.LR1)
+    vm_src = vm_src:gsub("__lr2__",       VN.LR2)
+    vm_src = vm_src:gsub("__lr3__",       VN.LR3)
+    vm_src = vm_src:gsub("__lenc__",      VN.LENC)
+    vm_src = vm_src:gsub("__lout__",      VN.LOUT)
+    vm_src = vm_src:gsub("__lbuf__",      VN.LBUF)
+    vm_src = vm_src:gsub("__lidx__",      VN.LIDX)
+    vm_src = vm_src:gsub("__lkb__",       VN.LKB)
+    vm_src = vm_src:gsub("__lab__",       VN.LAB)
+    vm_src = vm_src:gsub("__lbb__",       VN.LBB)
+    vm_src = vm_src:gsub("__lfn__",       VN.LFN)
+    vm_src = vm_src:gsub("__lmk__",       VN.LMK)
+    vm_src = vm_src:gsub("__lkl__",       VN.LKL)
+    vm_src = vm_src:gsub("__lsl__",       VN.LSL)
+    vm_src = vm_src:gsub("__lf2__",       VN.LF2)
+    vm_src = vm_src:gsub("__ls2__",       VN.LS2)
+    vm_src = vm_src:gsub("__lc2__",       VN.LC2)
+    vm_src = vm_src:gsub("__lst__",       VN.LST)
+    vm_src = vm_src:gsub("__lmt__",       VN.LMT)
+    vm_src = vm_src:gsub("__lit__",       VN.LIT)
+    vm_src = vm_src:gsub("__lf__",        VN.LF)
+    vm_src = vm_src:gsub("__la__",        VN.LA)
+    vm_src = vm_src:gsub("__lb__",        VN.LB)
+    vm_src = vm_src:gsub("__lk__",        VN.LK)
+    vm_src = vm_src:gsub("__lv__",        VN.LV)
+    vm_src = vm_src:gsub("__lt__",        VN.LT)
+    vm_src = vm_src:gsub("__ln__",        VN.LN)
+    vm_src = vm_src:gsub("__lr__",        VN.LR)
+    vm_src = vm_src:gsub("__lp__",        VN.LP)
+    vm_src = vm_src:gsub("__ld__",        VN.LD)
+    vm_src = vm_src:gsub("__lm__",        VN.LM)
+    vm_src = vm_src:gsub("__lj__",        VN.LJ)
+    vm_src = vm_src:gsub("__li__",        VN.LI)
+
+    dec_src = dec_src:gsub("__decode__",    N.NAME_DECODE)
+    dec_src = dec_src:gsub("__dec_proto__", N.NAME_DECPROTO)
+    dec_src = dec_src:gsub("__dec_val__",   N.NAME_DECVAL)
+    dec_src = dec_src:gsub("__tags__",      N.NAME_TAGS)
+    dec_src = dec_src:gsub("__mk__",        N.NAME_MK)
+    dec_src = dec_src:gsub("__opx__",       N.NAME_OPX)
+    dec_src = dec_src:gsub("__b__",         N.NAME_DECODED)
+    dec_src = dec_src:gsub("__pos__",       N.NAME_POS)
+    dec_src = dec_src:gsub("__tn__",        N.NAME_TN)
+    dec_src = dec_src:gsub("__tt__",        N.NAME_TT)
+    dec_src = dec_src:gsub("__tf__",        N.NAME_TF)
+    dec_src = dec_src:gsub("__tnum__",      N.NAME_TNUM)
+    dec_src = dec_src:gsub("__tstr__",      N.NAME_TSTR)
+    dec_src = dec_src:gsub("__tlist__",     N.NAME_TLIST)
+    dec_src = dec_src:gsub("__tproto__",    N.NAME_TPROTO)
+    dec_src = dec_src:gsub("__le4__",       N.NAME_LE4)
+    dec_src = dec_src:gsub("__fld_e__",     N.NAME_FLD_E)
+    dec_src = dec_src:gsub("__fld_s__",     N.NAME_FLD_S)
+    dec_src = dec_src:gsub("__fld_n__",     N.NAME_FLD_N)
+    dec_src = dec_src:gsub("__fld_r__",     N.NAME_FLD_R)
+    dec_src = dec_src:gsub("__tstrx__",     N.NAME_TSTRX)
+    dec_src = dec_src:gsub("__tcode__",     N.NAME_TCODE)
+    dec_src = dec_src:gsub("__fld_np__",    N.NAME_FLD_NP)
+    dec_src = dec_src:gsub("__fld_va__",    N.NAME_FLD_VA)
+    dec_src = dec_src:gsub("__fld_k__",     N.NAME_FLD_K)
+    dec_src = dec_src:gsub("__fld_p__",     N.NAME_FLD_P)
+    dec_src = dec_src:gsub("__fld_c__",     N.NAME_FLD_C)
+    dec_src = dec_src:gsub("__slot_op__",   tostring(N.SLOT_OP))
+    dec_src = dec_src:gsub("__slot_a__",    tostring(N.SLOT_A))
+    dec_src = dec_src:gsub("__slot_b__",    tostring(N.SLOT_B))
+    dec_src = dec_src:gsub("__slot_c__",    tostring(N.SLOT_C))
+    dec_src = dec_src:gsub("__ins__",       N.NAME_INS_TMP)
+    dec_src = dec_src:gsub("__raw__",       N.NAME_RAW_TMP)
+    dec_src = dec_src:gsub("__bx8__",       N.NAME_BX8)
+    dec_src = dec_src:gsub("__rop__",       N.NAME_ROP)
+
+    -- ----------------------------------------------------------------
+    -- VM Scrambling: handler reordering + dispatch table split
+    -- ----------------------------------------------------------------
+    do
+        local DPT     = VN.DPT
+        local VH_NAME = VN.VH
+        local VOP_NAME = VN.VOP
+
+        -- Escape a string for use as a Lua pattern literal
+        local function esc(s)
+            return (s:gsub("[%(%)%.%%%+%-%*%?%[%^%$]", "%%%1"))
+        end
+
+        -- Split vm_src into lines
+        local lines = {}
+        for line in (vm_src .. "\n"):gmatch("([^\n]*)\n") do
+            lines[#lines + 1] = line
+        end
+
+        -- Pattern that matches the first line of a handler assignment
+        -- (8 spaces, then DPT[KEY] = function(...))
+        local dpt_esc  = esc(DPT)
+        local h_start_pat = "^        " .. dpt_esc .. "%[(%d+)%] = function"
+
+        -- Locate every handler start line
+        local handlers = {}
+        for i, line in ipairs(lines) do
+            local key_str = line:match(h_start_pat)
+            if key_str then
+                handlers[#handlers + 1] = { start_line = i, key = tonumber(key_str) }
+            end
+        end
+
+        if #handlers > 1 then
+            -- For each handler find its closing "        end"
+            -- (the 8-space end that terminates the handler function body).
+            -- We search forward from start+1 up to the next handler start – 1
+            -- (or end-of-file for the last handler), breaking on the FIRST
+            -- exactly-8-space "end" line found.
+            for hi, h in ipairs(handlers) do
+                local search_to = handlers[hi + 1]
+                    and (handlers[hi + 1].start_line - 1) or #lines
+                local found_end = h.start_line  -- fallback
+                for i = h.start_line + 1, search_to do
+                    if lines[i] == "        end" then
+                        found_end = i
+                        break
+                    end
+                end
+                h.end_line = found_end
+            end
+
+            -- Collect pre-handler lines (before first handler)
+            local pre = {}
+            for i = 1, handlers[1].start_line - 1 do
+                pre[#pre + 1] = lines[i]
+            end
+
+            -- Collect post-handler lines (after last handler)
+            local post = {}
+            for i = handlers[#handlers].end_line + 1, #lines do
+                post[#post + 1] = lines[i]
+            end
+
+            -- Collect per-handler body lines
+            for _, h in ipairs(handlers) do
+                h.lines = {}
+                for i = h.start_line, h.end_line do
+                    h.lines[#h.lines + 1] = lines[i]
+                end
+            end
+
+            -- ---- Dispatch table split --------------------------------
+            -- Pick 2–4 sub-tables per build
+            local N_tables = math.random(2, 4)
+            local sub_names = {}
+            for ti = 1, N_tables do sub_names[ti] = mangle() end
+            local dtabs_name = mangle()
+
+            -- Replace "        local DPT = {}" in pre with N sub-table
+            -- declarations plus the DTABS index array
+            local dpt_decl_pat = "^%s*local " .. dpt_esc .. " = %{%}$"
+            local new_pre = {}
+            for _, line in ipairs(pre) do
+                if line:match(dpt_decl_pat) then
+                    local indent = line:match("^(%s*)")
+                    for ti = 1, N_tables do
+                        new_pre[#new_pre + 1] = indent .. "local " .. sub_names[ti] .. "={}"
+                    end
+                    new_pre[#new_pre + 1] = indent .. "local " .. dtabs_name
+                        .. "={" .. table.concat(sub_names, ",") .. "}"
+                else
+                    new_pre[#new_pre + 1] = line
+                end
+            end
+            pre = new_pre
+
+            -- Rewrite each handler's first line to use the appropriate sub-table
+            for _, h in ipairs(handlers) do
+                local sub_idx = (h.key % N_tables) + 1
+                h.lines[1] = h.lines[1]:gsub(
+                    dpt_esc .. "%[" .. h.key .. "%]",
+                    sub_names[sub_idx] .. "[" .. h.key .. "]",
+                    1)
+            end
+
+            -- Rewrite the dispatch lookup in the while-loop (post section):
+            --   local VH = DPT[VOP]
+            -- becomes:
+            --   local VH = DTABS[(VOP % N)+1][VOP]
+            local vh_esc  = esc(VH_NAME)
+            local vop_esc = esc(VOP_NAME)
+            local lookup_pat = "(local%s+" .. vh_esc .. "%s*=%s*)"
+                             .. dpt_esc .. "%[(" .. vop_esc .. ")%]"
+            local new_post = {}
+            for _, line in ipairs(post) do
+                local replaced = line:gsub(lookup_pat, function(prefix, op_expr)
+                    return prefix .. dtabs_name
+                        .. "[(" .. op_expr .. "%" .. N_tables .. ")+1]["
+                        .. op_expr .. "]"
+                end)
+                new_post[#new_post + 1] = replaced
+            end
+            post = new_post
+
+            -- ---- Handler reordering ---------------------------------
+            -- Fisher-Yates shuffle on the handler list
+            for k = #handlers, 2, -1 do
+                local j = math.random(1, k)
+                handlers[k], handlers[j] = handlers[j], handlers[k]
+            end
+
+            -- ---- Reassemble ----------------------------------------
+            local out = {}
+            for _, l in ipairs(pre)  do out[#out + 1] = l end
+            for _, h in ipairs(handlers) do
+                for _, l in ipairs(h.lines) do out[#out + 1] = l end
+            end
+            for _, l in ipairs(post) do out[#out + 1] = l end
+            vm_src = table.concat(out, "\n")
+        end
+    end
+
+    return vm_src, dec_src
+end
+
+return M

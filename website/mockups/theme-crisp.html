@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Light Theme — Crisp & Clean</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/style.css" />
+  <style>
+    /* ── Crisp & Clean: pure neutral whites, no blue tint ── */
+    html.light {
+      --bg:            #ffffff;
+      --bg2:           #f4f5f7;
+      --bg3:           #e8eaed;
+      --card:          #ffffff;
+      --card2:         #fafafa;
+      --text:          #111827;
+      --muted:         #6b7280;
+      --border:        rgba(17,24,39,0.09);
+      --border-bright: rgba(17,24,39,0.15);
+      --shadow:        0 2px 12px rgba(17,24,39,0.07);
+      --shadow-lg:     0 12px 40px rgba(17,24,39,0.10), 0 2px 8px rgba(17,24,39,0.05);
+      --accent:        #3b82f6;
+      --accent2:       #2563eb;
+      --accent-light:  #3b82f6;
+      --accent-dim:    rgba(59,130,246,0.08);
+      --accent-border: rgba(59,130,246,0.25);
+      --accent-glow:   rgba(59,130,246,0.28);
+    }
+    html.light nav {
+      background: rgba(255,255,255,0.97);
+      border-bottom-color: rgba(17,24,39,0.09);
+      box-shadow: 0 1px 0 rgba(17,24,39,0.06), 0 2px 12px rgba(17,24,39,0.05);
+      backdrop-filter: none;
+    }
+    html.light .nav-links a { color: #6b7280; }
+    html.light .nav-links a:hover, html.light .nav-links a.active { color: #111827; }
+    html.light .hero {
+      background: none;
+    }
+    html.light body::after {
+      background: radial-gradient(ellipse 70% 40% at 50% -5%, rgba(59,130,246,0.05) 0%, transparent 60%);
+    }
+    html.light #matrix-bg { opacity: 0; }
+    html.light .ambient-orb { opacity: 0; }
+    html.light .hero-title {
+      background: linear-gradient(135deg, #111827 10%, #2563eb 55%, #3b82f6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: none;
+    }
+    html.light .hero-sub { color: #6b7280; }
+    html.light .hero-badge {
+      background: rgba(59,130,246,0.07);
+      border-color: rgba(59,130,246,0.2);
+      color: #2563eb;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+    html.light .hero-stats > div {
+      background: #f4f5f7;
+      border-color: rgba(17,24,39,0.08);
+      box-shadow: 0 1px 4px rgba(17,24,39,0.06);
+      backdrop-filter: none;
+    }
+    html.light .hero-stats > div:hover {
+      background: #ffffff;
+      border-color: rgba(59,130,246,0.25);
+      box-shadow: 0 4px 16px rgba(59,130,246,0.10);
+    }
+    html.light .hero-stat-num { color: #2563eb; text-shadow: none; }
+    html.light .hero-stat-lbl { color: #6b7280; }
+    html.light .card {
+      background: #ffffff;
+      border-color: rgba(17,24,39,0.08);
+      box-shadow: 0 1px 3px rgba(17,24,39,0.05), 0 2px 8px rgba(17,24,39,0.04);
+      backdrop-filter: none;
+    }
+    html.light .card:hover {
+      border-color: rgba(59,130,246,0.22);
+      box-shadow: 0 8px 32px rgba(17,24,39,0.09), 0 0 0 1px rgba(59,130,246,0.10);
+      transform: translateY(-3px);
+    }
+    html.light .card::before { background: none; }
+    html.light .card-shimmer { opacity: 0; }
+    html.light .section-label { color: #2563eb; }
+    html.light .section-label::before { background: #2563eb; box-shadow: none; }
+    html.light .section-title { color: #111827; }
+    html.light .price-card {
+      background: #ffffff;
+      border-color: rgba(17,24,39,0.09);
+      box-shadow: 0 1px 4px rgba(17,24,39,0.06);
+      backdrop-filter: none;
+    }
+    html.light .price-card:hover {
+      box-shadow: 0 8px 32px rgba(17,24,39,0.08), 0 0 0 1px rgba(59,130,246,0.10);
+      border-color: rgba(59,130,246,0.18);
+    }
+    html.light .glow-divider {
+      background: rgba(17,24,39,0.09);
+      height: 1px;
+    }
+    html.light .glow-divider::after { display: none; }
+    html.light footer {
+      border-top-color: rgba(17,24,39,0.08);
+      background: #f4f5f7;
+    }
+    html.light .platform-badge {
+      background: #f4f5f7;
+      border-color: rgba(17,24,39,0.09);
+    }
+    html.light pre, html.light code { background: #f4f5f7; border-color: rgba(17,24,39,0.09); color: #374151; }
+    html.light .btn-secondary {
+      background: #ffffff;
+      border-color: rgba(17,24,39,0.15);
+      color: #374151;
+      box-shadow: 0 1px 4px rgba(17,24,39,0.07), inset 0 1px 0 #fff;
+    }
+    html.light .btn-secondary:hover {
+      border-color: rgba(59,130,246,0.35);
+      background: rgba(59,130,246,0.06);
+      color: #2563eb;
+    }
+    html.light .cta-banner {
+      background: #f4f5f7;
+      border: 1px solid rgba(17,24,39,0.09);
+      box-shadow: none;
+    }
+    html.light .step::before {
+      background: #f4f5f7;
+      border-color: rgba(59,130,246,0.22);
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+<nav>
+  <a href="#" class="nav-logo">
+    <span class="nav-logo-dot"></span>
+    Kiri
+  </a>
+  <div class="nav-links">
+    <a href="#" class="active">Home</a>
+    <a href="#">Try It</a>
+    <a href="#">FAQ</a>
+    <a href="#">Changelog</a>
+  </div>
+  <button class="theme-toggle" style="color:#6b7280;border-color:rgba(17,24,39,0.12)">☀</button>
+  <a href="#" class="nav-cta">Login</a>
+</nav>
+
+<main>
+<section class="hero">
+  <div style="position:relative;z-index:1;width:100%;max-width:900px;text-align:center;padding:4rem 1.5rem;">
+    <div class="hero-badge">
+      <span class="hero-badge-dot"></span>
+      1.0.0 beta — Now with REST API
+    </div>
+    <h1 class="hero-title">Professional Lua<br>Obfuscation</h1>
+    <p class="hero-sub">19-layer protection with a custom virtual machine, anti-tamper gate, and per-build opcode permutation. Built for Roblox executors, FiveM, and beyond.</p>
+    <div class="hero-btns">
+      <a href="#" class="btn-primary">🔒 Try the Obfuscator</a>
+      <a href="#" class="btn-secondary">Join Discord</a>
+    </div>
+    <div class="hero-stats">
+      <div><span class="hero-stat-num">67+</span><span class="hero-stat-lbl">Scripts Obfuscated</span></div>
+      <div><span class="hero-stat-num">19</span><span class="hero-stat-lbl">Protection Layers</span></div>
+      <div><span class="hero-stat-num">9</span><span class="hero-stat-lbl">Supported Platforms</span></div>
+      <div><span class="hero-stat-num">90s</span><span class="hero-stat-lbl">Max Processing Time</span></div>
+    </div>
+  </div>
+</section>
+
+<hr class="glow-divider" />
+
+<section class="section" style="padding-top:3.5rem;padding-bottom:3.5rem">
+  <p class="section-label">Why Kiri</p>
+  <h2 class="section-title">Built different.<br>Protected for real.</h2>
+  <p class="section-sub">Every build is unique. Every layer is designed to break static analysis, dynamic tracing, and devirtualization.</p>
+  <div class="cards cards-3 mt-8">
+    <div class="card"><div class="card-icon">🔒</div><div class="card-title">Custom Virtual Machine</div><div class="card-text">Your script compiles to a proprietary stack-based bytecode executed by a per-build VM. No Lua source reconstructed at runtime.</div></div>
+    <div class="card"><div class="card-icon">🔀</div><div class="card-title">Per-Build Permutation</div><div class="card-text">49 opcodes remapped to a random permutation each build. Two obfuscations of the same script are completely different.</div></div>
+    <div class="card"><div class="card-icon">🛡</div><div class="card-title">Anti-Tamper Gate</div><div class="card-text">18 runtime checks for debuggers, hooked stdlib functions, and Roblox environment integrity. Wrong environment = failed decryption.</div></div>
+    <div class="card"><div class="card-icon">⚡</div><div class="card-title">Control Flow Flattening</div><div class="card-text">All function bodies converted to while/state-machine loops with dead blocks, opaque predicates, and basic-block shuffling.</div></div>
+    <div class="card"><div class="card-icon">🔑</div><div class="card-title">String Encryption</div><div class="card-text">Every string constant RC4-encrypted individually with a random per-string salt. Constants stay ciphertext in memory until first use.</div></div>
+    <div class="card"><div class="card-icon">💻</div><div class="card-title">Luau Support</div><div class="card-text">Full Luau syntax: type annotations, compound assignment, if expressions, string interpolation, generalized iteration — all desugared cleanly.</div></div>
+  </div>
+</section>
+
+<hr class="glow-divider" />
+
+<section class="section" style="padding-top:3.5rem;padding-bottom:3.5rem">
+  <p class="section-label">Plans</p>
+  <h2 class="section-title">Start free.<br>Upgrade when you're ready.</h2>
+  <div class="pricing-grid">
+    <div class="price-card">
+      <div class="price-name">Free</div>
+      <div class="price-amount">$0 <span>/ forever</span></div>
+      <div class="price-desc">For developers who want solid protection without commitment.</div>
+      <ul class="price-features">
+        <li>5 obfuscations per day</li>
+        <li>Level 1 — Basic protection</li>
+        <li>All 19 protection layers</li>
+        <li>Luau syntax support</li>
+        <li class="no">Level 3 — Ultra protection</li>
+        <li class="no">Permanent file storage</li>
+      </ul>
+      <a href="#" class="btn-secondary" style="display:flex;align-items:center;justify-content:center;margin-top:1.5rem;padding:.75rem;">Join Discord to Start</a>
+    </div>
+    <div class="price-card featured">
+      <div class="price-badge">PREMIUM</div>
+      <div class="price-name">Premium</div>
+      <div class="price-amount" style="color:var(--accent-light)">Key-based <span>via Discord</span></div>
+      <div class="price-desc">For professionals who need maximum protection and no limits.</div>
+      <ul class="price-features">
+        <li>Unlimited obfuscations</li>
+        <li>Level 3 — Ultra protection</li>
+        <li>All 19 protection layers</li>
+        <li>5 Darklua modes</li>
+        <li>Permanent file storage</li>
+        <li>Priority support</li>
+      </ul>
+      <a href="#" class="btn-primary" style="display:flex;align-items:center;justify-content:center;margin-top:1.5rem;padding:.75rem;">Get Premium on Discord</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-logo"><span class="nav-logo-dot"></span> Kiri</div>
+    <div class="footer-links">
+      <a href="#">Home</a><a href="#">Obfuscator</a><a href="#">FAQ</a><a href="#">Terms</a><a href="#">Privacy</a>
+    </div>
+    <div class="footer-copy">© 2026 Kiri · 1.0.0 beta · All rights reserved.</div>
+  </div>
+</footer>
+</body>
+</html>
