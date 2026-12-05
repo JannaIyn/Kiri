@@ -18,7 +18,7 @@ M.OP = {}
 for i, name in ipairs(M.OP_NAMES) do M.OP[name] = i end
 
 M.VM_SOURCE = [==[
-local function __vm__(__main__, __env__, __mk__, __CHAR__)
+local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
     local __bxor__    = bit32 and bit32.bxor
     local __unpack__  = table.unpack or unpack
     local __select__  = select
@@ -458,15 +458,11 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__)
         end
 
         while __pc__ <= __coden__ do
-            local __ins_v__ = __code__[__pc__]
-            local __op_v__  = __K__(__ins_v__[__slot_op__])
+            local __cur_pc__ = __pc__
+            local __ins_v__  = __code__[__cur_pc__]
             __pc__ = __pc__ + 1
-            local __h_v__ = __dpt__[__op_v__]
-            if __h_v__ then
-                __h_v__(__ins_v__)
-            else
-                error()
-            end
+            local __op_v__   = __UNMASK_OP__
+            __DISPATCH_TREE__
         end
         if __ret__ then
             return __unpack__(__ret__, 1, __ret_n__)

@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 
-export const BASE_DAILY_LIMIT = 5;
+export const BASE_DAILY_LIMIT = 3;
 export const COOLDOWN_SECS = 300;
 export const MAX_INPUT_BYTES = 2 * 1024 * 1024; // 2 MB — premium
-export const FREE_MAX_BYTES = 500 * 1024; // 500 KB — free
+export const FREE_MAX_BYTES = 100 * 1024; // 100 KB — free
 export const OWNER_ID = Number(process.env.OWNER_ID || '1105785810789347399');
 
 export interface UserData {

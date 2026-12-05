@@ -2,22 +2,82 @@
 local M = {}
 
 function M.patch(vm_src, dec_src, N, opc_pool)
-    local mangle  = N.mangle
-    local obf_num = N.obf_num
+    local mangle = N.mangle
 
-    vm_src = vm_src:gsub("__dpt__%[(%d+)%] = function%(__ins_v__%)", function(s)
-        local n = tonumber(s)
-        return "__dpt__[" .. opc_pool[n] .. "] = function(__ins_v__)"
-    end)
-    vm_src = vm_src:gsub("op == (%d+) then", function(s)
-        local n = tonumber(s)
-        return "op == " .. opc_pool[n] .. " then"
-    end)
+    -- Fast zero-closure arithmetic obfuscation for hot-path VM constants
+    local function obf_const(v)
+        if v == 0 then return "0" end
+        local mode = math.random(4)
+        if mode == 1 then
+            local A = math.random(7, 199)
+            local B = math.floor(v / A)
+            local C = v - A * B
+            if math.random(2) == 1 and A > C + 1 then
+                return "(" .. A .. "*" .. (B + 1) .. "-" .. (A - C) .. ")"
+            else
+                return "(" .. A .. "*" .. B .. "+" .. C .. ")"
+            end
+        elseif mode == 2 then
+            local P = math.random(3, 197)
+            return "((" .. (v + P) .. ")-" .. P .. ")"
+        elseif mode == 3 then
+            local P1 = math.random(3, 97)
+            local P2 = math.random(3, 97)
+            return "((" .. (v + P1 + P2) .. ")-(" .. (P1 + P2) .. "))"
+        else
+            local F = math.random(2, 6)
+            local P = math.random(3, 97)
+            return "(((" .. (v * F + P) .. ")-" .. P .. ")/" .. F .. ")"
+        end
+    end
+
+    -- Per-build dynamic opcode scramble parameters
+    local M_S   = math.random(13, 97)
+    local M_OFF = math.random(17, 791)
+    local M_MOD = 257 * M_S + M_OFF + math.random(19, 899)
+    local M_K1  = math.random(5, 251)
+    local M_K2  = math.random(5, 251)
+    local M_K3  = math.random(5, 251)
+    local M_K4  = math.random(5, 251)
+    local M_K5  = math.random(5, 251)
+    local M_KA  = math.random(3, 127)
+    local M_KC  = math.random(3, 127)
+    local M_K0  = math.random(1, 500)
+    local M_MK1 = math.random(1, 16)
+    local M_MK2 = math.random(1, 16)
+
+    local function build_mask_expr(idx_v, len_v, ins_v)
+        local terms = {
+            idx_v .. "*" .. obf_const(M_K1),
+            len_v .. "*" .. obf_const(M_K2),
+            "__opx__*" .. obf_const(M_K3),
+            "__mk__[" .. obf_const(M_MK1) .. "]*" .. obf_const(M_K4),
+            "__mk__[" .. obf_const(M_MK2) .. "]*" .. obf_const(M_K5),
+            ins_v .. "[__slot_a__]*" .. obf_const(M_KA),
+            ins_v .. "[__slot_c__]*" .. obf_const(M_KC),
+            obf_const(M_K0),
+        }
+        for k = #terms, 2, -1 do
+            local j = math.random(1, k)
+            terms[k], terms[j] = terms[j], terms[k]
+        end
+        return "((" .. table.concat(terms, "+") .. ")%" .. obf_const(M_MOD) .. ")"
+    end
+
+    local dec_mask = build_mask_expr("i", "n", "__ins__")
+    local vm_mask  = build_mask_expr("__cur_pc__", "__coden__", "__ins_v__")
+
+    local scramble_expr = "((__rop__*" .. obf_const(M_S) .. "+" .. obf_const(M_OFF) .. "+" .. dec_mask .. ")%" .. obf_const(M_MOD) .. ")"
+    local unmask_expr   = "((__ins_v__[__slot_op__]-" .. vm_mask .. ")%" .. obf_const(M_MOD) .. ")"
+
+    dec_src = dec_src:gsub("__SCRAMBLE_OP__", function() return scramble_expr end)
+    vm_src  = vm_src:gsub("__UNMASK_OP__",    function() return unmask_expr end)
 
     vm_src = vm_src:gsub("__vm__",     N.NAME_VM_FN)
     vm_src = vm_src:gsub("__env__",    N.NAME_ENV)
     vm_src = vm_src:gsub("__main__",   N.NAME_PROTO)
     vm_src = vm_src:gsub("__mk__",     N.NAME_MK)
+    vm_src = vm_src:gsub("__opx__",    N.NAME_OPX)
     vm_src = vm_src:gsub("__CHAR__",   N.NAME_CHAR)
     vm_src = vm_src:gsub("__unpack__", N.NAME_UNPACK)
     vm_src = vm_src:gsub("__select__", N.NAME_SELECT)
@@ -59,13 +119,12 @@ function M.patch(vm_src, dec_src, N, opc_pool)
     local VN = N._VN
     vm_src = vm_src:gsub("__ret_n__",   VN.RETN)
     vm_src = vm_src:gsub("__ret__",     VN.RET)
-    vm_src = vm_src:gsub("__dpt__",     VN.DPT)
     vm_src = vm_src:gsub("__upvals__",  VN.UPVALS)
     vm_src = vm_src:gsub("__varargs__", VN.VARARGS)
     vm_src = vm_src:gsub("__args__",    VN.ARGS)
     vm_src = vm_src:gsub("__ins_v__",   VN.VINST)
+    vm_src = vm_src:gsub("__cur_pc__",  VN.CURPC)
     vm_src = vm_src:gsub("__op_v__",    VN.VOP)
-    vm_src = vm_src:gsub("__h_v__",     VN.VH)
     vm_src = vm_src:gsub("__nrets_a__", VN.NRETA)
     vm_src = vm_src:gsub("__nact__",    VN.NACT)
     vm_src = vm_src:gsub("__fn_idx__",  VN.FNIDX)
@@ -249,148 +308,157 @@ function M.patch(vm_src, dec_src, N, opc_pool)
     dec_src = dec_src:gsub("__raw__",       N.NAME_RAW_TMP)
     dec_src = dec_src:gsub("__bx8__",       N.NAME_BX8)
     dec_src = dec_src:gsub("__rop__",       N.NAME_ROP)
+    dec_src = dec_src:gsub("__wh__",        VN.WH)
 
     -- ----------------------------------------------------------------
-    -- VM Scrambling: handler reordering + dispatch table split
+    -- Polymorphic inline binary-search dispatch tree (eliminates __dpt__)
     -- ----------------------------------------------------------------
     do
-        local DPT     = VN.DPT
-        local VH_NAME = VN.VH
         local VOP_NAME = VN.VOP
+        local ERR_NAME = N.NAME_ERROR
 
-        -- Escape a string for use as a Lua pattern literal
-        local function esc(s)
-            return (s:gsub("[%(%)%.%%%+%-%*%?%[%^%$]", "%%%1"))
-        end
-
-        -- Split vm_src into lines
         local lines = {}
         for line in (vm_src .. "\n"):gmatch("([^\n]*)\n") do
             lines[#lines + 1] = line
         end
 
-        -- Pattern that matches the first line of a handler assignment
-        -- (8 spaces, then DPT[KEY] = function(...))
-        local dpt_esc  = esc(DPT)
-        local h_start_pat = "^        " .. dpt_esc .. "%[(%d+)%] = function"
-
-        -- Locate every handler start line
+        local h_start_pat = "^        __dpt__%[(%d+)%] = function"
         local handlers = {}
         for i, line in ipairs(lines) do
-            local key_str = line:match(h_start_pat)
-            if key_str then
-                handlers[#handlers + 1] = { start_line = i, key = tonumber(key_str) }
+            local idx_str = line:match(h_start_pat)
+            if idx_str then
+                local op_idx = tonumber(idx_str)
+                handlers[#handlers + 1] = {
+                    start_line = i,
+                    op_idx     = op_idx,
+                    key        = opc_pool[op_idx] * M_S + M_OFF,
+                }
             end
         end
 
-        if #handlers > 1 then
-            -- For each handler find its closing "        end"
-            -- (the 8-space end that terminates the handler function body).
-            -- We search forward from start+1 up to the next handler start – 1
-            -- (or end-of-file for the last handler), breaking on the FIRST
-            -- exactly-8-space "end" line found.
-            for hi, h in ipairs(handlers) do
-                local search_to = handlers[hi + 1]
-                    and (handlers[hi + 1].start_line - 1) or #lines
-                local found_end = h.start_line  -- fallback
-                for i = h.start_line + 1, search_to do
-                    if lines[i] == "        end" then
-                        found_end = i
-                        break
-                    end
-                end
-                h.end_line = found_end
-            end
+        assert(#handlers == #opc_pool, "VM handler extraction mismatch")
 
-            -- Collect pre-handler lines (before first handler)
-            local pre = {}
-            for i = 1, handlers[1].start_line - 1 do
-                pre[#pre + 1] = lines[i]
-            end
-
-            -- Collect post-handler lines (after last handler)
-            local post = {}
-            for i = handlers[#handlers].end_line + 1, #lines do
-                post[#post + 1] = lines[i]
-            end
-
-            -- Collect per-handler body lines
-            for _, h in ipairs(handlers) do
-                h.lines = {}
-                for i = h.start_line, h.end_line do
-                    h.lines[#h.lines + 1] = lines[i]
+        local skip_line = {}
+        for hi, h in ipairs(handlers) do
+            local search_to = handlers[hi + 1]
+                and (handlers[hi + 1].start_line - 1) or #lines
+            local found_end = h.start_line
+            for i = h.start_line + 1, search_to do
+                if lines[i] == "        end" then
+                    found_end = i
+                    break
                 end
             end
+            h.end_line = found_end
 
-            -- ---- Dispatch table split --------------------------------
-            -- Pick 2–4 sub-tables per build
-            local N_tables = math.random(2, 4)
-            local sub_names = {}
-            for ti = 1, N_tables do sub_names[ti] = mangle() end
-            local dtabs_name = mangle()
+            local body = {}
+            for i = h.start_line + 1, h.end_line - 1 do
+                body[#body + 1] = lines[i]
+            end
+            h.body = table.concat(body, "\n")
 
-            -- Replace "        local DPT = {}" in pre with N sub-table
-            -- declarations plus the DTABS index array
-            local dpt_decl_pat = "^%s*local " .. dpt_esc .. " = %{%}$"
-            local new_pre = {}
-            for _, line in ipairs(pre) do
-                if line:match(dpt_decl_pat) then
-                    local indent = line:match("^(%s*)")
-                    for ti = 1, N_tables do
-                        new_pre[#new_pre + 1] = indent .. "local " .. sub_names[ti] .. "={}"
-                    end
-                    new_pre[#new_pre + 1] = indent .. "local " .. dtabs_name
-                        .. "={" .. table.concat(sub_names, ",") .. "}"
+            for i = h.start_line, h.end_line do
+                skip_line[i] = true
+            end
+        end
+
+        -- Also remove "local __dpt__ = {}"
+        for i, line in ipairs(lines) do
+            if line:match("^%s*local __dpt__ = %{%}$") then
+                skip_line[i] = true
+                break
+            end
+        end
+
+        -- Sort ascending by masked dispatch key
+        table.sort(handlers, function(a, b) return a.key < b.key end)
+
+        local function build_tree(lo, hi, out, indent)
+            if lo == hi then
+                local h = handlers[lo]
+                if math.random(2) == 1 then
+                    out[#out + 1] = indent .. "if " .. VOP_NAME .. " == " .. obf_const(h.key) .. " then"
+                    out[#out + 1] = h.body
+                    out[#out + 1] = indent .. "else"
+                    out[#out + 1] = indent .. "    " .. ERR_NAME .. "()"
+                    out[#out + 1] = indent .. "end"
                 else
-                    new_pre[#new_pre + 1] = line
+                    out[#out + 1] = indent .. "if " .. VOP_NAME .. " ~= " .. obf_const(h.key) .. " then"
+                    out[#out + 1] = indent .. "    " .. ERR_NAME .. "()"
+                    out[#out + 1] = indent .. "else"
+                    out[#out + 1] = h.body
+                    out[#out + 1] = indent .. "end"
+                end
+                return
+            end
+
+            if hi == lo + 1 and math.random(2) == 1 then
+                local h1, h2 = handlers[lo], handlers[hi]
+                if math.random(2) == 1 then h1, h2 = h2, h1 end
+                out[#out + 1] = indent .. "if " .. VOP_NAME .. " == " .. obf_const(h1.key) .. " then"
+                out[#out + 1] = h1.body
+                out[#out + 1] = indent .. "elseif " .. VOP_NAME .. " == " .. obf_const(h2.key) .. " then"
+                out[#out + 1] = h2.body
+                out[#out + 1] = indent .. "else"
+                out[#out + 1] = indent .. "    " .. ERR_NAME .. "()"
+                out[#out + 1] = indent .. "end"
+                return
+            end
+
+            local mid = math.floor((lo + hi) / 2)
+            if hi - lo >= 4 and math.random(3) == 1 then
+                mid = mid + (math.random(2) == 1 and -1 or 0)
+            end
+            local pivot_lo   = handlers[mid].key
+            local pivot_next = handlers[mid + 1].key
+            local form = math.random(4)
+            local next_indent = indent .. "    "
+
+            if form == 1 then
+                out[#out + 1] = indent .. "if " .. VOP_NAME .. " <= " .. obf_const(pivot_lo) .. " then"
+                build_tree(lo, mid, out, next_indent)
+                out[#out + 1] = indent .. "else"
+                build_tree(mid + 1, hi, out, next_indent)
+                out[#out + 1] = indent .. "end"
+            elseif form == 2 then
+                out[#out + 1] = indent .. "if " .. VOP_NAME .. " > " .. obf_const(pivot_lo) .. " then"
+                build_tree(mid + 1, hi, out, next_indent)
+                out[#out + 1] = indent .. "else"
+                build_tree(lo, mid, out, next_indent)
+                out[#out + 1] = indent .. "end"
+            elseif form == 3 then
+                out[#out + 1] = indent .. "if " .. VOP_NAME .. " < " .. obf_const(pivot_next) .. " then"
+                build_tree(lo, mid, out, next_indent)
+                out[#out + 1] = indent .. "else"
+                build_tree(mid + 1, hi, out, next_indent)
+                out[#out + 1] = indent .. "end"
+            else
+                out[#out + 1] = indent .. "if " .. VOP_NAME .. " >= " .. obf_const(pivot_next) .. " then"
+                build_tree(mid + 1, hi, out, next_indent)
+                out[#out + 1] = indent .. "else"
+                build_tree(lo, mid, out, next_indent)
+                out[#out + 1] = indent .. "end"
+            end
+        end
+
+        local tree_lines = {}
+        build_tree(1, #handlers, tree_lines, "            ")
+        local tree_src = table.concat(tree_lines, "\n")
+
+        local out = {}
+        local replaced_tree = false
+        for i, line in ipairs(lines) do
+            if not skip_line[i] then
+                if line:match("^%s*__DISPATCH_TREE__%s*$") then
+                    out[#out + 1] = tree_src
+                    replaced_tree = true
+                else
+                    out[#out + 1] = line
                 end
             end
-            pre = new_pre
-
-            -- Rewrite each handler's first line to use the appropriate sub-table
-            for _, h in ipairs(handlers) do
-                local sub_idx = (h.key % N_tables) + 1
-                h.lines[1] = h.lines[1]:gsub(
-                    dpt_esc .. "%[" .. h.key .. "%]",
-                    sub_names[sub_idx] .. "[" .. h.key .. "]",
-                    1)
-            end
-
-            -- Rewrite the dispatch lookup in the while-loop (post section):
-            --   local VH = DPT[VOP]
-            -- becomes:
-            --   local VH = DTABS[(VOP % N)+1][VOP]
-            local vh_esc  = esc(VH_NAME)
-            local vop_esc = esc(VOP_NAME)
-            local lookup_pat = "(local%s+" .. vh_esc .. "%s*=%s*)"
-                             .. dpt_esc .. "%[(" .. vop_esc .. ")%]"
-            local new_post = {}
-            for _, line in ipairs(post) do
-                local replaced = line:gsub(lookup_pat, function(prefix, op_expr)
-                    return prefix .. dtabs_name
-                        .. "[(" .. op_expr .. "%" .. N_tables .. ")+1]["
-                        .. op_expr .. "]"
-                end)
-                new_post[#new_post + 1] = replaced
-            end
-            post = new_post
-
-            -- ---- Handler reordering ---------------------------------
-            -- Fisher-Yates shuffle on the handler list
-            for k = #handlers, 2, -1 do
-                local j = math.random(1, k)
-                handlers[k], handlers[j] = handlers[j], handlers[k]
-            end
-
-            -- ---- Reassemble ----------------------------------------
-            local out = {}
-            for _, l in ipairs(pre)  do out[#out + 1] = l end
-            for _, h in ipairs(handlers) do
-                for _, l in ipairs(h.lines) do out[#out + 1] = l end
-            end
-            for _, l in ipairs(post) do out[#out + 1] = l end
-            vm_src = table.concat(out, "\n")
         end
+        assert(replaced_tree, "Failed to locate __DISPATCH_TREE__ placeholder")
+        vm_src = table.concat(out, "\n")
     end
 
     return vm_src, dec_src

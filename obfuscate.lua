@@ -52,7 +52,7 @@ for _ = 1, 64 do math.random() end
 local N_OPS    = #vm_mod.OP_NAMES
 local opc_pool = {}
 do
-    local lo, hi = 100, 220
+    local lo, hi = 1, 254
     local arr = {}
     for v = lo, hi do arr[#arr+1] = v end
     for k = #arr, 2, -1 do

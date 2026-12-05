@@ -77,17 +77,21 @@ function M.serialize(proto, level)
             local c  = ins[4] or 0
             local b = bv or 0
             local wide = type(bv) == 'table'
+            local ae = a + 8388608
+            local ce = c + 8388608
+            local opx = (opx_seed * i) % 254
+            local cm_a = (opx_seed * 131 + i * 17 + 5)  % 256
+            local cm_c = (opx_seed * 37  + i * 43 + 7)  % 256
             if wide then
-                buf[#buf+1] = string.char(0)
-                encode_value({ins[1] or 0, ins[2] or 0, ins[3] or 0, ins[4] or 0}, buf)
+                buf[#buf+1] = string.char(
+                    0,
+                    ((op + opx - 1) % 254) + 1,
+                    bxor(ae % 256, cm_a), math.floor(ae / 256) % 256, math.floor(ae / 65536),
+                    bxor(ce % 256, cm_c), math.floor(ce / 256) % 256, math.floor(ce / 65536))
+                encode_value(bv, buf)
             else
-                local ae = a + 8388608
                 local be = b + 8388608
-                local ce = c + 8388608
-                local opx = (opx_seed * i) % 254
-                local cm_a = (opx_seed * 131 + i * 17 + 5)  % 256
                 local cm_b = (opx_seed * 73  + i * 29 + 11) % 256
-                local cm_c = (opx_seed * 37  + i * 43 + 7)  % 256
                 buf[#buf+1] = string.char(
                     ((op + opx - 1) % 254) + 1,
                     bxor(ae % 256, cm_a), math.floor(ae / 256) % 256, math.floor(ae / 65536),
@@ -259,28 +263,30 @@ local function __decode__(__b__, __tags__, __mk__, __opx__)
             for i = 1, n do
                 local hdr = __b__[__pos__]
                 __pos__ = __pos__ + 1
+                local __ins__ = {}
+                local __rop__
+                local opx = (__opx__ * i) % 254
                 if hdr == 0 then
-                    local __raw__=__dec_val__()
-                    local __ins__={}
-                    __ins__[__slot_op__]=__raw__[1]
-                    __ins__[__slot_a__]=__raw__[2]
-                    __ins__[__slot_b__]=__raw__[3]
-                    __ins__[__slot_c__]=__raw__[4]
-                    code[i]=__ins__
+                    local __wh__ = __b__[__pos__]
+                    local a0=__b__[__pos__+1];local a1=__b__[__pos__+2];local a2=__b__[__pos__+3]
+                    local c0=__b__[__pos__+4];local c1=__b__[__pos__+5];local c2=__b__[__pos__+6]
+                    __pos__=__pos__+7
+                    __rop__=((__wh__ - 1 - opx) % 254) + 1
+                    __ins__[__slot_a__]=__bx8__(a0,(__opx__*131+i*17+5)%256)+a1*256+a2*65536-8388608
+                    __ins__[__slot_b__]=__dec_val__()
+                    __ins__[__slot_c__]=__bx8__(c0,(__opx__*37+i*43+7)%256)+c1*256+c2*65536-8388608
                 else
                     local a0=__b__[__pos__];local a1=__b__[__pos__+1];local a2=__b__[__pos__+2]
                     local b0=__b__[__pos__+3];local b1=__b__[__pos__+4];local b2=__b__[__pos__+5]
                     local c0=__b__[__pos__+6];local c1=__b__[__pos__+7];local c2=__b__[__pos__+8]
                     __pos__=__pos__+9
-                    local __ins__={}
-                    local opx = (__opx__ * i) % 254
-                    local __rop__=((hdr - 1 - opx) % 254) + 1
-                    __ins__[__slot_op__]=__rop__
+                    __rop__=((hdr - 1 - opx) % 254) + 1
                     __ins__[__slot_a__]=__bx8__(a0,(__opx__*131+i*17+5)%256)+a1*256+a2*65536-8388608
                     __ins__[__slot_b__]=__bx8__(b0,(__opx__*73+i*29+11)%256)+b1*256+b2*65536-8388608
                     __ins__[__slot_c__]=__bx8__(c0,(__opx__*37+i*43+7)%256)+c1*256+c2*65536-8388608
-                    code[i]=__ins__
                 end
+                __ins__[__slot_op__] = __SCRAMBLE_OP__
+                code[i] = __ins__
             end
             return code
         end

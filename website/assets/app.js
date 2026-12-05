@@ -562,7 +562,7 @@ function initObfuscatorPage() {
   var codeLines = document.getElementById('code-lines');
   var codeChars = document.getElementById('code-chars');
   var MAX_BYTES = 2 * 1024 * 1024;
-  var FREE_BYTES = 500 * 1024;
+  var FREE_BYTES = 100 * 1024;
 
   function updateCodeMeta() {
     if (!codeInput || !codeLines || !codeChars) return;
@@ -576,13 +576,13 @@ function initObfuscatorPage() {
       codeChars.textContent = kb + ' KB / 2 MB — OVER LIMIT';
       codeChars.className = 'danger';
     } else if (bytes > FREE_BYTES) {
-      codeChars.textContent = kb + ' KB / 500 KB free · 2 MB premium';
+      codeChars.textContent = kb + ' KB / 100 KB free · 2 MB premium';
       codeChars.className = 'warn';
     } else if (pct >= 0.8) {
-      codeChars.textContent = kb + ' KB / 500 KB';
+      codeChars.textContent = kb + ' KB / 100 KB';
       codeChars.className = 'warn';
     } else {
-      codeChars.textContent = kb + ' KB / 500 KB';
+      codeChars.textContent = kb + ' KB / 100 KB';
       codeChars.className = '';
     }
   }

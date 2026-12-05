@@ -386,7 +386,7 @@ function M.build(params)
     L("    end")
 
     L(dec_src)
-    L("    local " .. N.NAME_OPX .. " = " .. tostring(opx_seed))
+    L("    local " .. N.NAME_OPX .. " = " .. obf_num(opx_seed))
     L("    local " .. N.NAME_PROTO .. " = " .. N.NAME_DECODE
         .. "(" .. N.NAME_DECODED .. ", " .. N.NAME_TAGS
         .. ", " .. N.NAME_MK .. ", " .. N.NAME_OPX .. ")")
@@ -400,7 +400,7 @@ function M.build(params)
     end
     L("    end")
     L("    " .. N.NAME_VM_FN .. "(" .. N.NAME_PROTO .. "," .. N.NAME_ENV_PROXY
-        .. "," .. N.NAME_MK .. "," .. N.NAME_CHAR .. ")")
+        .. "," .. N.NAME_MK .. "," .. N.NAME_CHAR .. "," .. N.NAME_OPX .. ")")
     L("end)()")
 
     local raw = table.concat(out_lines, "\n")

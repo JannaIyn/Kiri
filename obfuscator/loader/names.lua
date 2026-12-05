@@ -23,9 +23,12 @@ function M.new(level)
         ['fn']=true,['op']=true,['st']=true,['it']=true,['pa']=true,
         ['f2']=true,['s2']=true,['c2']=true,['is']=true,['kb']=true,
         ['mk']=true,['sl']=true,
-        ['a0']=true,['a1']=true,['b0']=true,['b1']=true,
-        ['c0']=true,['c1']=true,['np']=true,['nP']=true,
-        ['tt']=true,['va']=true,
+        ['a0']=true,['a1']=true,['a2']=true,['b0']=true,['b1']=true,['b2']=true,
+        ['c0']=true,['c1']=true,['c2']=true,['np']=true,['nP']=true,
+        ['tt']=true,['va']=true,['hdr']=true,['opx']=true,['code']=true,
+        ['protos']=true,['salt']=true,['enc']=true,['stop']=true,['sign']=true,
+        ['mul']=true,['esign']=true,['r1']=true,['r2']=true,['r3']=true,
+        ['off']=true,['len']=true,['parse_num']=true,
     }
 
     local CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -214,6 +217,8 @@ function M.new(level)
         LB_SETLOC = mangle(),
         LV_JMPF   = mangle(),
         LV_JMPT   = mangle(),
+        CURPC     = mangle(),
+        WH        = mangle(),
     }
 
     local NAME_CODE    = mangle()

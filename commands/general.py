@@ -58,7 +58,7 @@ class GeneralCog(commands.Cog):
                         "Save your favourite combo with `/preset save` and load it instantly next time."
                     )),
                     ("Limits (Free)", (
-                        f"**{BASE_DAILY_LIMIT} obfuscations/day** · **5-minute cooldown** · **500 KB** max file size · **Level 1** only.\n"
+                        f"**{BASE_DAILY_LIMIT} obfuscations/day** · **5-minute cooldown** · **100 KB** max file size · **Level 1** only.\n"
                         "Premium removes the daily limit, cooldown, and file size cap (2 MB), and unlocks Level 3 (Ultra).\n"
                         "Use `.usage` to see how many runs you have left today."
                     )),
@@ -382,7 +382,7 @@ class GeneralCog(commands.Cog):
         body = (
             f"Welcome, **{ctx.author.display_name}**! Your account is now active.\n\n"
             "You can now use `.obf` (or `/obfuscate`) to protect your Lua scripts.\n"
-            "**Free plan:** 5 obfuscations per day · Level 1 protection · 500 KB limit."
+            f"**Free plan:** {BASE_DAILY_LIMIT} obfuscations per day · Level 1 protection · 100 KB limit."
         )
         if site:
             body += f"\n\n**Website login:** {site}/auth/login\nSign in with Discord — your premium status carries over automatically."

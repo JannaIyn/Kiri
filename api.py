@@ -267,10 +267,10 @@ _preset_delete_fn   = None
 _preset_limit_fn    = None
 _OWNER_ID: int  = 0
 
-BASE_DAILY_LIMIT = 5
+BASE_DAILY_LIMIT = 3
 COOLDOWN_SECS    = 300
 MAX_INPUT_BYTES  = 2 * 1024 * 1024  # 2 MB — premium
-FREE_MAX_BYTES   = 500 * 1024        # 500 KB — free
+FREE_MAX_BYTES   = 100 * 1024        # 100 KB — free
 OBFUSCATE_TIMEOUT = 90
 
 
@@ -742,7 +742,7 @@ async def api_obfuscate(
 
     # Read input bytes
     _size_limit = MAX_INPUT_BYTES if premium else FREE_MAX_BYTES
-    _size_label = "2 MB" if premium else "500 KB (2 MB for Premium)"
+    _size_label = "2 MB" if premium else "100 KB (2 MB for Premium)"
     if file is not None:
         ext = (file.filename or "").rsplit(".", 1)[-1].lower()
         if ext not in ("lua", "txt"):

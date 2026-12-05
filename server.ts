@@ -754,7 +754,7 @@ app.post(PRIVATE_PATH, uploadSingle.single('file'), async (req, res, next) => {
     const disabledLayers = parseDisabledLayers(req.body?.disabled_layers as string | undefined);
 
     const sizeLimit = premium ? MAX_INPUT_BYTES : FREE_MAX_BYTES;
-    const sizeLabel = premium ? '2 MB' : '500 KB (2 MB for Premium)';
+    const sizeLabel = premium ? '2 MB' : '100 KB (2 MB for Premium)';
 
     let rawBuf: Buffer;
     let fname: string;
