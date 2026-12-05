@@ -41,67 +41,80 @@ local function make_opaque_false()
     end
 end
 
-local function make_dead_stmt()
+local function make_opaque_true()
+    local form = math.random(4)
+    if form == 1 then
+        -- #{} == 0 (always true; zero global dependency)
+        return BINOP('==', UNOP('#', {type='table', fields={}}), N(0))
+    elseif form == 2 then
+        -- #long_str > #short_str (always true)
+        local s1 = rand_str(math.random(5, 9))
+        local s2 = rand_str(math.random(1, 3))
+        return BINOP('>', UNOP('#', S(s1)), UNOP('#', S(s2)))
+    elseif form == 3 then
+        -- (a * a + b) > 0 (always true for integers a, b > 0)
+        local a = math.random(3, 97)
+        local b = math.random(1, 50)
+        return BINOP('>', BINOP('+', BINOP('*', N(a), N(a)), N(b)), N(0))
+    else
+        -- not (#{} > k) (always true for k >= 0)
+        return UNOP('not', BINOP('>', UNOP('#', {type='table', fields={}}), N(math.random(0, 7))))
+    end
+end
+
+local function make_dead_body()
     local variant = math.random(DEAD_VARIANTS)
-    local cond    = make_opaque_false()
     if variant == 2 then
         local A = rnd_id(); local B = rnd_id(); local C_ = rnd_id()
         local v1 = math.random(100, 999)
         local v2 = math.random(2, 9)
         local v3 = math.random(10, 99)
-        return IF(
-            { cond },
-            { BLOCK({
-                LOCAL({ A, B, C_ }, { N(v1), N(v2), N(v3) }),
-                ASSIGN({ ID(A) },   { BINOP('*', ID(A), ID(B)) }),
-                ASSIGN({ ID(C_) },  { BINOP('-', ID(A), BINOP('+', ID(B), ID(C_))) }),
-                ASSIGN({ ID(B) },   { BINOP('..', S(rand_str(3)), BINOP('..', S(rand_str(3)), S(rand_str(3)))) }),
-            }) },
-            nil
-        )
+        return BLOCK({
+            LOCAL({ A, B, C_ }, { N(v1), N(v2), N(v3) }),
+            ASSIGN({ ID(A) },   { BINOP('*', ID(A), ID(B)) }),
+            ASSIGN({ ID(C_) },  { BINOP('-', ID(A), BINOP('+', ID(B), ID(C_))) }),
+            ASSIGN({ ID(B) },   { BINOP('..', S(rand_str(3)), BINOP('..', S(rand_str(3)), S(rand_str(3)))) }),
+        })
     elseif variant == 3 then
         local A = rnd_id(); local B = rnd_id()
         local s1 = tostring(math.random(1000, 9999))
         local s2 = tostring(math.random(1000, 9999))
-        return IF(
-            { cond },
-            { BLOCK({
-                LOCAL({ A }, { BINOP('..', S(s1), S(s2)) }),
-                ASSIGN({ ID(A) }, { BINOP('..', ID(A), S("_")) }),
-                LOCAL({ B }, { BINOP('..', S("_"), ID(A)) }),
-            }) },
-            nil
-        )
+        return BLOCK({
+            LOCAL({ A }, { BINOP('..', S(s1), S(s2)) }),
+            ASSIGN({ ID(A) }, { BINOP('..', ID(A), S("_")) }),
+            LOCAL({ B }, { BINOP('..', S("_"), ID(A)) }),
+        })
     elseif variant == 4 then
         local A = rnd_id(); local B = rnd_id(); local C_ = rnd_id()
         local v1 = math.random(200, 9999)
         local v2 = math.random(2, 8)
         local v3 = math.random(1, 99)
-        return IF(
-            { cond },
-            { BLOCK({
-                LOCAL({ A, B }, { N(v1), N(v2) }),
-                ASSIGN({ ID(A) },  { BINOP('/', ID(A), ID(B)) }),
-                LOCAL({ C_ }, { BINOP('-', ID(A), N(v3)) }),
-                ASSIGN({ ID(C_) }, { BINOP('+', ID(C_), ID(B)) }),
-            }) },
-            nil
-        )
+        return BLOCK({
+            LOCAL({ A, B }, { N(v1), N(v2) }),
+            ASSIGN({ ID(A) },  { BINOP('/', ID(A), ID(B)) }),
+            LOCAL({ C_ }, { BINOP('-', ID(A), N(v3)) }),
+            ASSIGN({ ID(C_) }, { BINOP('+', ID(C_), ID(B)) }),
+        })
     else
         local A     = rnd_id()
         local B     = rnd_id()
         local seed  = math.random(2000, 9000)
         local delta = math.random(4, 29)
-        return IF(
-            { cond },
-            { BLOCK({
-                LOCAL({ A, B }, { N(seed), N(seed - delta) }),
-                ASSIGN({ ID(A) }, { BINOP('+', ID(A), ID(B)) }),
-                ASSIGN({ ID(B) }, { BINOP('..', S(rand_str(4)), S(rand_str(4))) }),
-            }) },
-            nil
-        )
+        return BLOCK({
+            LOCAL({ A, B }, { N(seed), N(seed - delta) }),
+            ASSIGN({ ID(A) }, { BINOP('+', ID(A), ID(B)) }),
+            ASSIGN({ ID(B) }, { BINOP('..', S(rand_str(4)), S(rand_str(4))) }),
+        })
     end
+end
+
+local function make_dead_stmt()
+    return IF({ make_opaque_false() }, { make_dead_body() }, nil)
+end
+
+local function is_wrappable(t)
+    return t == 'assign' or t == 'call_stmt' or t == 'if'
+        or t == 'while' or t == 'repeat' or t == 'fornum' or t == 'forgen'
 end
 
 local function inject_dead_code(ast)
@@ -120,8 +133,19 @@ local function inject_dead_code(ast)
                 decorate(s.body.body)
             end
         end
-        local pos = math.random(1, #block.stmts)
-        table.insert(block.stmts, pos, make_dead_stmt())
+        local wraps = 0
+        for i = 1, #block.stmts do
+            local s = block.stmts[i]
+            if wraps < 4 and is_wrappable(s.type) and math.random(100) <= 35 then
+                block.stmts[i] = IF({ make_opaque_true() }, { BLOCK({ s }) }, make_dead_body())
+                wraps = wraps + 1
+            end
+        end
+        local n_dead = (#block.stmts >= 4) and 2 or 1
+        for _ = 1, n_dead do
+            local pos = math.random(1, #block.stmts)
+            table.insert(block.stmts, pos, make_dead_stmt())
+        end
     end
     decorate(ast)
 end

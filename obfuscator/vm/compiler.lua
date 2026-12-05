@@ -258,8 +258,8 @@ local function compile_expr_multi(ctx, e)
     if e.type == 'call' then
         emit(ctx, OP.MARK)
         compile_expr(ctx, e.fn)
-        for _, a in ipairs(e.args) do compile_expr(ctx, a) end
-        emit(ctx, OP.CALL, #e.args, -1)
+        local n = compile_args_for_call(ctx, e.args)
+        emit(ctx, OP.CALL, n, -1)
         return true
     elseif e.type == 'mcall' then
         emit(ctx, OP.MARK)

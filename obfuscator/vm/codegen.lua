@@ -47,18 +47,44 @@ local function le4(n)
     )
 end
 
-function M.serialize(proto, level)
+function M.serialize(proto, level, dec_cfg)
     math.randomseed(os.time() * 1000 + math.floor((os.clock() or 0) * 1e6) % 1000000)
     for _ = 1, 64 do math.random() end
 
-    local tags = pick_distinct_bytes(9)
-    local TAG_NIL, TAG_TRUE, TAG_FALSE, TAG_NUM, TAG_STR, TAG_LIST, TAG_PROTO, TAG_CODE, TAG_STRX =
-        tags[1], tags[2], tags[3], tags[4], tags[5], tags[6], tags[7], tags[8], tags[9]
+    dec_cfg = dec_cfg or {}
+    local bias = dec_cfg.bias or 8388608
+    local ma1, ma2, ma3 = dec_cfg.ma1 or 131, dec_cfg.ma2 or 17, dec_cfg.ma3 or 5
+    local mb1, mb2, mb3 = dec_cfg.mb1 or 73,  dec_cfg.mb2 or 29, dec_cfg.mb3 or 11
+    local mc1, mc2, mc3 = dec_cfg.mc1 or 37,  dec_cfg.mc2 or 43, dec_cfg.mc3 or 7
+
+    local tags = pick_distinct_bytes(10)
+    local TAG_NIL, TAG_TRUE, TAG_FALSE, TAG_NUM, TAG_STR, TAG_LIST, TAG_PROTO, TAG_CODE, TAG_STRX, TAG_NUMX =
+        tags[1], tags[2], tags[3], tags[4], tags[5], tags[6], tags[7], tags[8], tags[9], tags[10]
     level = level or 1
 
     local master_key = rand_bytes(16)
     local opx_seed   = math.random(1, 255)   -- per-build opcode mask seed
     local function tag(b) return string.char(b) end
+
+    local function cbc_encrypt(plain)
+        local salt = rand_bytes(4)
+        local r1 = math.random(1, 255)
+        local r2 = math.random(0, 127) * 2 + 1
+        local r3 = math.random(0, 255)
+        local mkl = #master_key
+        local sl  = #salt
+        local prev = (r1 + r2 + r3) % 256
+        local out = {}
+        for i = 1, #plain do
+            local mkb = master_key:byte(((i - 1) % mkl) + 1)
+            local sb  = salt:byte(((i - 1) % sl) + 1)
+            local derv = (mkb * r2 + r3 + sb * r1 + prev) % 256
+            local eb = bxor(plain:byte(i), derv)
+            out[i] = string.char(eb)
+            prev = (prev + eb * r1 + i) % 256
+        end
+        return salt, r1, r2, r3, table.concat(out)
+    end
 
     local encode_value
     local function encode_proto(p, buf)
@@ -77,11 +103,11 @@ function M.serialize(proto, level)
             local c  = ins[4] or 0
             local b = bv or 0
             local wide = type(bv) == 'table'
-            local ae = a + 8388608
-            local ce = c + 8388608
+            local ae = a + bias
+            local ce = c + bias
             local opx = (opx_seed * i) % 254
-            local cm_a = (opx_seed * 131 + i * 17 + 5)  % 256
-            local cm_c = (opx_seed * 37  + i * 43 + 7)  % 256
+            local cm_a = (opx_seed * ma1 + i * ma2 + ma3) % 256
+            local cm_c = (opx_seed * mc1 + i * mc2 + mc3) % 256
             if wide then
                 buf[#buf+1] = string.char(
                     0,
@@ -90,8 +116,8 @@ function M.serialize(proto, level)
                     bxor(ce % 256, cm_c), math.floor(ce / 256) % 256, math.floor(ce / 65536))
                 encode_value(bv, buf)
             else
-                local be = b + 8388608
-                local cm_b = (opx_seed * 73  + i * 29 + 11) % 256
+                local be = b + bias
+                local cm_b = (opx_seed * mb1 + i * mb2 + mb3) % 256
                 buf[#buf+1] = string.char(
                     ((op + opx - 1) % 254) + 1,
                     bxor(ae % 256, cm_a), math.floor(ae / 256) % 256, math.floor(ae / 65536),
@@ -109,24 +135,17 @@ function M.serialize(proto, level)
             buf[#buf+1] = v and tag(TAG_TRUE) or tag(TAG_FALSE)
         elseif tp == 'number' then
             local s = tostring(v)
-            local salt = rand_bytes(4)
-            local enc  = xor_bytes(s, salt .. master_key)
-            buf[#buf+1] = tag(TAG_NUM) .. le4(#enc) .. salt .. enc
-        elseif tp == 'string' then
-            if level >= 3 then
+            if level >= 2 then
+                local salt, r1, r2, r3, enc = cbc_encrypt(s)
+                buf[#buf+1] = tag(TAG_NUMX) .. le4(#enc) .. salt .. string.char(r1, r2, r3) .. enc
+            else
                 local salt = rand_bytes(4)
-                local r1 = math.random(1, 255)
-                local r2 = math.random(0, 127) * 2 + 1
-                local r3 = math.random(0, 255)
-                local mkl = #master_key
-                local sl  = #salt
-                local eff = {}
-                for i = 1, #v do
-                    local mkb = master_key:byte(((i-1) % mkl) + 1)
-                    local sb  = salt:byte(((i-1) % sl) + 1)
-                    eff[i] = string.char((mkb * r2 + r3 + sb * r1) % 256)
-                end
-                local enc = xor_bytes(v, table.concat(eff))
+                local enc  = xor_bytes(s, salt .. master_key)
+                buf[#buf+1] = tag(TAG_NUM) .. le4(#enc) .. salt .. enc
+            end
+        elseif tp == 'string' then
+            if level >= 2 then
+                local salt, r1, r2, r3, enc = cbc_encrypt(v)
                 buf[#buf+1] = tag(TAG_STRX) .. le4(#enc) .. salt .. string.char(r1, r2, r3) .. enc
             else
                 local salt = rand_bytes(4)
@@ -168,6 +187,7 @@ local function __decode__(__b__, __tags__, __mk__, __opx__)
     local __tproto__ = __tags__[7]
     local __tcode__  = __tags__[8]
     local __tstrx__  = __tags__[9]
+    local __tnumx__  = __tags__[10]
     local function __le4__()
         local a = __b__[__pos__]
         local b = __b__[__pos__ + 1]
@@ -251,6 +271,16 @@ local function __decode__(__b__, __tags__, __mk__, __opx__)
             for i = 1, n do enc[i] = __b__[__pos__]; __pos__ = __pos__ + 1 end
             return {__fld_e__ = enc, __fld_s__ = salt, __fld_r__ = {r1, r2, r3}}
         end
+        if t == __tnumx__ then
+            local n = __le4__()
+            local salt = {__b__[__pos__], __b__[__pos__+1], __b__[__pos__+2], __b__[__pos__+3]}
+            __pos__ = __pos__ + 4
+            local r1 = __b__[__pos__]; local r2 = __b__[__pos__+1]; local r3 = __b__[__pos__+2]
+            __pos__ = __pos__ + 3
+            local enc = {}
+            for i = 1, n do enc[i] = __b__[__pos__]; __pos__ = __pos__ + 1 end
+            return {__fld_e__ = enc, __fld_s__ = salt, __fld_r__ = {r1, r2, r3}, __fld_n__ = true}
+        end
         if t == __tlist__ then
             local n = __le4__()
             local tt = {}
@@ -272,18 +302,18 @@ local function __decode__(__b__, __tags__, __mk__, __opx__)
                     local c0=__b__[__pos__+4];local c1=__b__[__pos__+5];local c2=__b__[__pos__+6]
                     __pos__=__pos__+7
                     __rop__=((__wh__ - 1 - opx) % 254) + 1
-                    __ins__[__slot_a__]=__bx8__(a0,(__opx__*131+i*17+5)%256)+a1*256+a2*65536-8388608
+                    __ins__[__slot_a__]=__bx8__(a0,(__opx__*__DEC_MA1__+i*__DEC_MA2__+__DEC_MA3__)%256)+a1*256+a2*65536-__DEC_BIAS__
                     __ins__[__slot_b__]=__dec_val__()
-                    __ins__[__slot_c__]=__bx8__(c0,(__opx__*37+i*43+7)%256)+c1*256+c2*65536-8388608
+                    __ins__[__slot_c__]=__bx8__(c0,(__opx__*__DEC_MC1__+i*__DEC_MC2__+__DEC_MC3__)%256)+c1*256+c2*65536-__DEC_BIAS__
                 else
                     local a0=__b__[__pos__];local a1=__b__[__pos__+1];local a2=__b__[__pos__+2]
                     local b0=__b__[__pos__+3];local b1=__b__[__pos__+4];local b2=__b__[__pos__+5]
                     local c0=__b__[__pos__+6];local c1=__b__[__pos__+7];local c2=__b__[__pos__+8]
                     __pos__=__pos__+9
                     __rop__=((hdr - 1 - opx) % 254) + 1
-                    __ins__[__slot_a__]=__bx8__(a0,(__opx__*131+i*17+5)%256)+a1*256+a2*65536-8388608
-                    __ins__[__slot_b__]=__bx8__(b0,(__opx__*73+i*29+11)%256)+b1*256+b2*65536-8388608
-                    __ins__[__slot_c__]=__bx8__(c0,(__opx__*37+i*43+7)%256)+c1*256+c2*65536-8388608
+                    __ins__[__slot_a__]=__bx8__(a0,(__opx__*__DEC_MA1__+i*__DEC_MA2__+__DEC_MA3__)%256)+a1*256+a2*65536-__DEC_BIAS__
+                    __ins__[__slot_b__]=__bx8__(b0,(__opx__*__DEC_MB1__+i*__DEC_MB2__+__DEC_MB3__)%256)+b1*256+b2*65536-__DEC_BIAS__
+                    __ins__[__slot_c__]=__bx8__(c0,(__opx__*__DEC_MC1__+i*__DEC_MC2__+__DEC_MC3__)%256)+c1*256+c2*65536-__DEC_BIAS__
                 end
                 __ins__[__slot_op__] = __SCRAMBLE_OP__
                 code[i] = __ins__

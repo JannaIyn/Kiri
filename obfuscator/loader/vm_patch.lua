@@ -1,8 +1,9 @@
 
 local M = {}
 
-function M.patch(vm_src, dec_src, N, opc_pool)
+function M.patch(vm_src, dec_src, N, opc_pool, dec_cfg, decoy_opcs)
     local mangle = N.mangle
+    dec_cfg = dec_cfg or {}
 
     -- Fast zero-closure arithmetic obfuscation for hot-path VM constants
     local function obf_const(v)
@@ -272,6 +273,8 @@ function M.patch(vm_src, dec_src, N, opc_pool)
     vm_src = vm_src:gsub("__lm__",        VN.LM)
     vm_src = vm_src:gsub("__lj__",        VN.LJ)
     vm_src = vm_src:gsub("__li__",        VN.LI)
+    vm_src = vm_src:gsub("__lprev__",     VN.LPREV)
+    vm_src = vm_src:gsub("__leb__",       VN.LEB)
 
     dec_src = dec_src:gsub("__decode__",    N.NAME_DECODE)
     dec_src = dec_src:gsub("__dec_proto__", N.NAME_DECPROTO)
@@ -294,7 +297,18 @@ function M.patch(vm_src, dec_src, N, opc_pool)
     dec_src = dec_src:gsub("__fld_n__",     N.NAME_FLD_N)
     dec_src = dec_src:gsub("__fld_r__",     N.NAME_FLD_R)
     dec_src = dec_src:gsub("__tstrx__",     N.NAME_TSTRX)
+    dec_src = dec_src:gsub("__tnumx__",     N.NAME_TNUMX)
     dec_src = dec_src:gsub("__tcode__",     N.NAME_TCODE)
+    dec_src = dec_src:gsub("__DEC_BIAS__",  function() return obf_const(dec_cfg.bias or 8388608) end)
+    dec_src = dec_src:gsub("__DEC_MA1__",   function() return obf_const(dec_cfg.ma1  or 131) end)
+    dec_src = dec_src:gsub("__DEC_MA2__",   function() return obf_const(dec_cfg.ma2  or 17)  end)
+    dec_src = dec_src:gsub("__DEC_MA3__",   function() return obf_const(dec_cfg.ma3  or 5)   end)
+    dec_src = dec_src:gsub("__DEC_MB1__",   function() return obf_const(dec_cfg.mb1  or 73)  end)
+    dec_src = dec_src:gsub("__DEC_MB2__",   function() return obf_const(dec_cfg.mb2  or 29)  end)
+    dec_src = dec_src:gsub("__DEC_MB3__",   function() return obf_const(dec_cfg.mb3  or 11)  end)
+    dec_src = dec_src:gsub("__DEC_MC1__",   function() return obf_const(dec_cfg.mc1  or 37)  end)
+    dec_src = dec_src:gsub("__DEC_MC2__",   function() return obf_const(dec_cfg.mc2  or 43)  end)
+    dec_src = dec_src:gsub("__DEC_MC3__",   function() return obf_const(dec_cfg.mc3  or 7)   end)
     dec_src = dec_src:gsub("__fld_np__",    N.NAME_FLD_NP)
     dec_src = dec_src:gsub("__fld_va__",    N.NAME_FLD_VA)
     dec_src = dec_src:gsub("__fld_k__",     N.NAME_FLD_K)
@@ -367,6 +381,83 @@ function M.patch(vm_src, dec_src, N, opc_pool)
             if line:match("^%s*local __dpt__ = %{%}$") then
                 skip_line[i] = true
                 break
+            end
+        end
+
+        -- Inject realistic decoy handler leaves indistinguishable from real VM ops
+        if decoy_opcs and #decoy_opcs > 0 then
+            local S, P = N.NAME_STK, N.NAME_SP
+            local L_, PC = N.NAME_LOC, N.NAME_PC
+            local C_, K_ = N.NAME_CONSTS, N.NAME_KFN
+            local BX, IV = N.NAME_BOX, VN.VINST
+            local SA, SB, SC = tostring(N.SLOT_A), tostring(N.SLOT_B), tostring(N.SLOT_C)
+            local MP_, MRK = N.NAME_MP, N.NAME_MRK
+            local decoy_gens = {
+                function()
+                    local v = mangle()
+                    return ("            local %s=%s[%s[%s]];%s=%s+1;%s[%s]=%s and %s[1] or nil"):format(v, L_, IV, SA, P, P, S, P, v, v)
+                end,
+                function()
+                    local v = mangle()
+                    return ("            local %s=%s[%s];%s[%s]=nil;%s=%s-1;%s=%s+%s[%s]*0+%s"):format(v, S, P, S, P, P, P, PC, PC, IV, SB, obf_const(0))
+                end,
+                function()
+                    local r, l = mangle(), mangle()
+                    return ("            local %s=%s[%s];%s[%s]=nil;%s=%s-1;local %s=%s[%s];%s[%s]=(%s+%s)"):format(r, S, P, S, P, P, P, l, S, P, S, P, l, r)
+                end,
+                function()
+                    local t, k = mangle(), mangle()
+                    return ("            local %s=%s[%s];%s[%s]=nil;%s=%s-1;local %s=%s[%s];%s[%s]=%s[%s]"):format(k, S, P, S, P, P, P, t, S, P, S, P, t, k)
+                end,
+                function()
+                    local s = mangle()
+                    return ("            local %s=%s[%s];if not %s then %s=%s+%s[%s] else %s[%s]=nil;%s=%s-1 end"):format(s, S, P, s, PC, PC, IV, SA, S, P, P, P)
+                end,
+                function()
+                    local b = mangle()
+                    return ("            local %s=%s[%s[%s]];if not %s then %s[%s[%s]]=%s(%s[%s]) else %s[1]=%s[%s] end;%s[%s]=nil;%s=%s-1"):format(b, L_, IV, SA, b, L_, IV, SA, BX, S, P, b, S, P, S, P, P, P)
+                end,
+                function()
+                    local k, v = mangle(), mangle()
+                    return ("            local %s=%s(%s[%s[%s]]);local %s=%s[%s];%s[%s]=nil;%s=%s-1;%s[%s]=%s or %s"):format(k, K_, C_, IV, SA, v, S, P, S, P, P, P, S, P, k, v)
+                end,
+                function()
+                    local x = mangle()
+                    return ("            local %s=%s[%s];%s[%s]=nil;%s=%s-1;%s[%s[%s]]=%s(%s)"):format(x, S, P, S, P, P, P, L_, IV, SA, BX, x)
+                end,
+                function()
+                    local b, n = mangle(), mangle()
+                    return ("            local %s=%s[%s];%s[%s]=nil;%s=%s-1;local %s=%s-%s;if %s>0 then %s=%s+%s[%s] end"):format(b, MRK, MP_, MRK, MP_, MP_, MP_, n, P, b, n, PC, PC, IV, SC)
+                end,
+                function()
+                    local idx, lim = mangle(), mangle()
+                    return ("            local %s=%s[%s[%s]];local %s=%s[%s[%s]+1];if %s and %s and %s[1]<=%s[1] then %s=%s+%s[%s] end"):format(idx, L_, IV, SA, lim, L_, IV, SA, idx, lim, idx, lim, PC, PC, IV, SB)
+                end,
+                function()
+                    local u = mangle()
+                    return ("            local %s=%s[%s];%s=%s+1;%s[%s]=(%s==nil)"):format(u, S, P, P, P, S, P, u)
+                end,
+                function()
+                    local v = mangle()
+                    return ("            local %s=%s[%s];%s[%s]=nil;%s=%s-1;%s=%s+%s"):format(v, S, P, S, P, P, P, PC, PC, obf_const(1))
+                end,
+                function()
+                    local n, t = mangle(), mangle()
+                    return ("            local %s=%s[%s];local %s={};for _=1,%s do %s[#%s+1]=%s[%s] end;%s=%s+1;%s[%s]=%s"):format(n, IV, SA, t, n, t, t, S, P, P, P, S, P, t)
+                end,
+                function()
+                    local v = mangle()
+                    return ("            local %s=%s(%s[%s[%s]]);%s=%s+1;%s[%s]=%s"):format(v, K_, C_, IV, SB, P, P, S, P, v)
+                end,
+            }
+            for di, raw_opc in ipairs(decoy_opcs) do
+                local gen = decoy_gens[((di - 1) % #decoy_gens) + 1]
+                handlers[#handlers + 1] = {
+                    start_line = 0,
+                    op_idx     = N.N_OPS and (N.N_OPS + di) or (100 + di),
+                    key        = raw_opc * M_S + M_OFF,
+                    body       = gen(),
+                }
             end
         end
 

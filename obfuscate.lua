@@ -49,8 +49,10 @@ math.randomseed(os.time() * 1000 + math.floor((os.clock() or 0) * 1e6) % 1000000
 for _ = 1, 64 do math.random() end
 
 -- Opcode remapping (always on — fundamental to VM security)
-local N_OPS    = #vm_mod.OP_NAMES
-local opc_pool = {}
+local N_OPS       = #vm_mod.OP_NAMES
+local N_DECOYS    = 14
+local opc_pool    = {}
+local decoy_opcs  = {}
 do
     local lo, hi = 1, 254
     local arr = {}
@@ -60,6 +62,7 @@ do
         arr[k], arr[j] = arr[j], arr[k]
     end
     for i = 1, N_OPS do opc_pool[i] = arr[i] end
+    for i = 1, N_DECOYS do decoy_opcs[i] = arr[N_OPS + i] end
 end
 
 -- ── VM-level passes (bytecode transforms) ─────────────────────────────────────
@@ -73,7 +76,14 @@ local function remap_proto_opcodes(p)
 end
 remap_proto_opcodes(proto)
 
-local bin, tags, master_key, opx_seed = cg.serialize(proto, OBF_LEVEL)
+local dec_cfg = {
+    bias = math.random(7500000, 8388608),
+    ma1 = math.random(17, 251), ma2 = math.random(3, 97), ma3 = math.random(1, 251),
+    mb1 = math.random(17, 251), mb2 = math.random(3, 97), mb3 = math.random(1, 251),
+    mc1 = math.random(17, 251), mc2 = math.random(3, 97), mc3 = math.random(1, 251),
+}
+
+local bin, tags, master_key, opx_seed = cg.serialize(proto, OBF_LEVEL, dec_cfg)
 local enc, key1, key2 = cg.encrypt_bytecode(bin)
 
 -- Level-3 rolling XOR key (always on at level 3 — core encryption layer)
@@ -111,6 +121,8 @@ local output = loader.build({
     tags       = tags,
     opx_seed   = opx_seed,
     opc_pool   = opc_pool,
+    decoy_opcs = decoy_opcs,
+    dec_cfg    = dec_cfg,
     level      = OBF_LEVEL,
 })
 

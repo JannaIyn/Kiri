@@ -49,6 +49,11 @@ function M.build(enc, key1, key2, key3, master_key, level, N, gate_target)
         for _  = 1, pad_lens[slot + 1] do blob[#blob+1] = math.random(0, 255) end
     end
 
+    local blob_hash = 0
+    for ii = 1, #blob do
+        blob_hash = (blob_hash * 3 + blob[ii]) % 256
+    end
+
     for ii = 1, #blob do
         local i256 = ii % 256
         local pm
@@ -162,6 +167,7 @@ function M.build(enc, key1, key2, key3, master_key, level, N, gate_target)
         lens        = lens,
         N_COMP      = N_COMP,
         obf_num     = obf_num,
+        blob_hash   = blob_hash,
     }
 end
 

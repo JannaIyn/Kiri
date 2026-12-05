@@ -27,16 +27,17 @@ function M.build(params)
     local loader_opaque_true  = N.loader_opaque_true
     local loader_opaque_false = N.loader_opaque_false
 
-    local vm_src, dec_src = vm_patch_mod.patch(vm_mod.VM_SOURCE, cg.DECODER_SOURCE, N, opc_pool)
+    local vm_src, dec_src = vm_patch_mod.patch(vm_mod.VM_SOURCE, cg.DECODER_SOURCE, N, opc_pool, params.dec_cfg, params.decoy_opcs)
 
     -- Pre-allocate 32 gate primes BEFORE building blob so we can derive BASE_G and BASE_G2.
-    -- Gate 1 universal passes: 1, 2, 3, 21, 26, 27
-    -- Gate 2 universal passes: 28, 29, 30, 31, 32
+    -- Gate 1 universal passes: 1, 2, 3, 21, 25, 26, 27
+    -- Gate 2 universal passes: 22, 23, 24, 28, 29, 30, 31, 32
     local _gate_primes = {}
     for _ = 1, 32 do _gate_primes[#_gate_primes + 1] = N.nextP_value() end
     local _BASE_G  = _gate_primes[1] + _gate_primes[2] + _gate_primes[3]
                   + _gate_primes[21] + _gate_primes[25] + _gate_primes[26] + _gate_primes[27]
-    local _BASE_G2 = _gate_primes[28] + _gate_primes[29] + _gate_primes[30]
+    local _BASE_G2 = _gate_primes[22] + _gate_primes[23] + _gate_primes[24]
+                  + _gate_primes[28] + _gate_primes[29] + _gate_primes[30]
                   + _gate_primes[31] + _gate_primes[32]
 
     local blob_data  = blob_mod.build(enc, key1, key2, key3, master_key, level, N, _BASE_G)
@@ -159,6 +160,10 @@ function M.build(params)
         function() L("    local " .. N.NAME_SETFNV .. " = " .. N.NAME_GENV .. "[" .. DS("setfenv") .. "]") end,
         function() L("    local " .. N.NAME_ISCC   .. " = " .. N.NAME_GENV .. "[" .. DS("iscclosure") .. "]") end,
         function() L("    local " .. N.NAME_ISLC   .. " = " .. N.NAME_GENV .. "[" .. DS("islclosure") .. "]") end,
+        function() L("    local " .. N.NAME_RAWEQ  .. " = rawequal") end,
+        function() L("    local " .. N.NAME_ISHOOK .. " = " .. N.NAME_GENV .. "[" .. DS("isfunctionhooked") .. "]") end,
+        function() L("    local " .. N.NAME_ISEXC  .. " = " .. N.NAME_GENV .. "[" .. DS("isexecutorclosure") .. "] or " .. N.NAME_GENV .. "[" .. DS("checkclosure") .. "]") end,
+        function() L("    local " .. N.NAME_GRENV  .. " = " .. N.NAME_GENV .. "[" .. DS("getrenv") .. "]") end,
     }
     local N_REG = #_regulars
     for ci = 1, N_CHUNKS do chunks[ci].reg_slot = math.random(1, N_REG) end
@@ -326,6 +331,9 @@ function M.build(params)
         .. N.NAME_BLOB .. "[i] = (" .. N.NAME_BLOB
         .. "[i] - (" .. _poly_rhs .. ")) % 256 end")
 
+    L("    local " .. N.NAME_BLOBH .. " = " .. obf_num(0))
+    L("    for i = 1, #" .. N.NAME_BLOB .. " do " .. N.NAME_BLOBH .. " = (" .. N.NAME_BLOBH .. " * 3 + " .. N.NAME_BLOB .. "[i]) % 256 end")
+
     local positions = blob_data.positions
     local lens      = blob_data.lens
 
@@ -412,10 +420,12 @@ function M.build(params)
     L(dec_src)
     at_mod.emit_gate2(L, N, _gate_primes, _BASE_G)
     do
-        local _gmk3 = math.random(1, 127) * 2 + 1
-        local _gmk4 = math.random(1, 127) * 2 + 1
-        local _gkv2 = mangle()
-        L("    local " .. _gkv2 .. " = (" .. N.NAME_G2 .. " - " .. obf_num(_BASE_G2) .. ") % " .. obf_num(256))
+        local _gmk3    = math.random(1, 127) * 2 + 1
+        local _gmk4    = math.random(1, 127) * 2 + 1
+        local _gkv2    = mangle()
+        local _bh_diff = mangle()
+        L("    local " .. _bh_diff .. " = (" .. N.NAME_BLOBH .. " - " .. obf_num(blob_data.blob_hash) .. ") % " .. obf_num(256))
+        L("    local " .. _gkv2 .. " = ((" .. N.NAME_G2 .. " - " .. obf_num(_BASE_G2) .. ") % " .. obf_num(256) .. ") + " .. _bh_diff)
         L("    local " .. N.NAME_OPX .. " = " .. obf_num(opx_seed) .. " + " .. _gkv2 .. "*" .. obf_num(_gmk3))
         L("    for i=1,#" .. N.NAME_MK .. " do " .. N.NAME_MK .. "[i]=(" .. N.NAME_MK .. "[i]+" .. _gkv2 .. "*" .. obf_num(_gmk4) .. ")%256 end")
     end
@@ -426,7 +436,11 @@ function M.build(params)
     L("    local " .. N.NAME_ENV .. " = _ENV or (getfenv and getfenv(0)) or _G")
     L("    local " .. N.NAME_ENV_PROXY .. " = setmetatable({},{[" .. DS("__index") .. "]=" .. N.NAME_ENV .. "})")
     L("    if " .. N.NAME_RAWGET .. " then")
-    for _, fname in ipairs({"print","warn","error","tostring","pcall"}) do
+    for _, fname in ipairs({
+        "print", "warn", "error", "tostring", "tonumber", "pcall", "xpcall",
+        "type", "typeof", "rawget", "rawequal", "getmetatable", "setmetatable",
+        "select", "next", "pairs", "ipairs",
+    }) do
         L("        do local k=" .. DS(fname) .. " local f=" .. N.NAME_RAWGET
           .. "(" .. N.NAME_ENV .. ",k) if f then " .. N.NAME_ENV_PROXY .. "[k]=f end end")
     end

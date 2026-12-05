@@ -51,11 +51,13 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
                 local __lr2__ = __lR__[2]
                 local __lr3__ = __lR__[3]
                 local __lsl__ = #__lsalt__
+                local __lprev__ = (__lr1__ + __lr2__ + __lr3__) % 256
                 for __li__ = 1, __ln__ do
                     local __lmkb__ = __lmk__[((__li__-1)%__lmkl__)+1]
                     local __lsb__  = __lsalt__[((__li__-1)%__lsl__)+1]
-                    local __lderv__ = (__lmkb__*__lr2__+__lr3__+__lsb__*__lr1__)%256
-                    local __la__ = __lenc__[__li__]
+                    local __lderv__ = (__lmkb__*__lr2__+__lr3__+__lsb__*__lr1__+__lprev__)%256
+                    local __leb__ = __lenc__[__li__]
+                    local __la__ = __leb__
                     local __lr__
                     if __bxor__ then
                         __lr__ = __bxor__(__la__, __lderv__)
@@ -68,6 +70,7 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
                             __la__=(__la__-__lab__)/2;__lb__=(__lb__-__lbb__)/2;__lp__=__lp__*2
                         end
                     end
+                    __lprev__ = (__lprev__ + __leb__ * __lr1__ + __li__) % 256
                     __lout__[__li__] = __CHAR__[__lr__]
                 end
             else
