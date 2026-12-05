@@ -8,10 +8,10 @@ local M = {}
 
 function M.apply(ast, level)
     level = level or 1
-    dead_code.apply(ast)
-    fracture.apply(ast)
     rename.apply(ast)
     flatten.apply(ast)
+    dead_code.apply(ast)
+    fracture.apply(ast)
 end
 
 return M

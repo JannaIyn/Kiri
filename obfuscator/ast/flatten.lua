@@ -78,21 +78,78 @@ local function flatten_blocks(ast)
 
         if n < 3 then return end
 
-        local conds, blks = {}, {}
+        -- Allocate collision-free random integer state IDs (n real + exit + 1-2 decoys)
+        local used_ids = {}
+        local function next_state_id()
+            local id
+            repeat
+                id = math.random(1000, 99999)
+            until not used_ids[id]
+            used_ids[id] = true
+            return id
+        end
+
+        local state_ids = {}
+        for i = 1, n do state_ids[i] = next_state_id() end
+        local exit_id = next_state_id()
+
+        local cases = {}
         for i = 1, n do
-            conds[i] = BINOP('==', ID(st), N(i - 1))
-            local body = { converted[i] }
+            local cur_id  = state_ids[i]
+            local next_id = (i < n) and state_ids[i + 1] or exit_id
+            local body    = { converted[i] }
             if converted[i].type ~= 'return' and converted[i].type ~= 'break' then
-                body[#body + 1] = ASSIGN({ ID(st) }, { N(i) })
+                if math.random(2) == 1 then
+                    body[#body + 1] = ASSIGN({ ID(st) }, { N(next_id) })
+                else
+                    local delta = next_id - cur_id
+                    if delta >= 0 then
+                        body[#body + 1] = ASSIGN({ ID(st) }, { BINOP('+', ID(st), N(delta)) })
+                    else
+                        body[#body + 1] = ASSIGN({ ID(st) }, { BINOP('-', ID(st), N(-delta)) })
+                    end
+                end
             end
-            blks[i] = BLOCK(body)
+            cases[#cases + 1] = {
+                cond = BINOP('==', ID(st), N(cur_id)),
+                blk  = BLOCK(body),
+            }
+        end
+
+        -- Inject 1-2 unreachable decoy states to defeat linear CFG recovery
+        local n_decoy = math.random(1, 2)
+        for _ = 1, n_decoy do
+            local decoy_id  = next_state_id()
+            local decoy_nxt = state_ids[math.random(1, n)]
+            local dv        = rnd_id()
+            local decoy_body = {
+                LOCAL({ dv }, { N(math.random(10, 999)) }),
+                ASSIGN({ ID(dv) }, { BINOP('+', ID(dv), N(math.random(1, 99))) }),
+                ASSIGN({ ID(st) }, { N(decoy_nxt) }),
+            }
+            cases[#cases + 1] = {
+                cond = BINOP('==', ID(st), N(decoy_id)),
+                blk  = BLOCK(decoy_body),
+            }
+        end
+
+        -- Shuffle dispatcher branches so state flow is non-sequential in source
+        for i = #cases, 2, -1 do
+            local j = math.random(1, i)
+            cases[i], cases[j] = cases[j], cases[i]
+        end
+
+        local conds, blks = {}, {}
+        for i = 1, #cases do
+            conds[i] = cases[i].cond
+            blks[i]  = cases[i].blk
         end
 
         local prelude = {}
         if #hoist > 0 then
             prelude[#prelude + 1] = LOCAL(hoist, {})
         end
-        prelude[#prelude + 1] = LOCAL({ st }, { N(0) })
+        prelude[#prelude + 1] = LOCAL({ st }, { N(state_ids[1]) })
         prelude[#prelude + 1] = WHILE(TRU(), BLOCK({
             IF(conds, blks, BLOCK({ BREAK() }))
         }))

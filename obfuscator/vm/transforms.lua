@@ -207,8 +207,10 @@ local DEAD_INSTR_VARIANTS = {
     function() return {{OP.LOADNIL},                              {OP.POP, 1}} end,
     function() return {{OP.LOADBOOL, 0},                          {OP.POP, 1}} end,
     function() return {{OP.LOADBOOL, 1},                          {OP.POP, 1}} end,
+    function() return {{OP.NEWTABLE},   {OP.LEN},                 {OP.POP, 1}} end,
     function() return {{OP.LOADNIL},    {OP.LOADNIL},   {OP.EQ},  {OP.POP, 1}} end,
     function() return {{OP.LOADBOOL,0}, {OP.LOADBOOL,1},{OP.NEQ}, {OP.POP, 1}} end,
+    function() return {{OP.LOADBOOL,0}, {OP.LOADBOOL,1},{OP.EQ},  {OP.POP, 1}} end,
     function() return {{OP.LOADBOOL, 1},{OP.NOT},                 {OP.POP, 1}} end,
     function() return {{OP.LOADNIL},    {OP.LOADNIL},   {OP.NEQ}, {OP.POP, 1}} end,
     function()
@@ -236,35 +238,17 @@ local function find_or_add_const(k, v)
     return #k
 end
 
-local function make_opaque_pred(k)
-    -- 50% chance: global-dependent predicate (resists constant-fold devirtualizers)
-    if math.random(2) == 1 then
-        local form = math.random(3)
-        if form == 1 then
-            -- type == type: same function reference → always true
-            -- static analyzer needs to prove 'type' is not rebound
-            local type_idx = find_or_add_const(k, "type")
-            return {{OP.GETGLOBAL, type_idx}, {OP.GETGLOBAL, type_idx}, {OP.EQ}}
-        elseif form == 2 then
-            -- math.huge > 0: always true, requires resolving math.huge at runtime
-            local math_idx = find_or_add_const(k, "math")
-            local huge_idx = find_or_add_const(k, "huge")
-            local zero_idx = find_or_add_const(k, 0)
-            return {
-                {OP.GETGLOBAL, math_idx},
-                {OP.LOADK, huge_idx},
-                {OP.GETTABLE},
-                {OP.LOADK, zero_idx},
-                {OP.GT},
-            }
-        else
-            -- pcall ~= nil: pcall always exists in any target runtime
-            local pcall_idx = find_or_add_const(k, "pcall")
-            return {{OP.GETGLOBAL, pcall_idx}, {OP.LOADNIL}, {OP.NEQ}}
-        end
+local function rand_tag_str(len)
+    local chars = "abcdefghijklmnopqrstuvwxyz0123456789"
+    local t = {}
+    for i = 1, len do
+        local idx = math.random(1, #chars)
+        t[i] = chars:sub(idx, idx)
     end
+    return table.concat(t)
+end
 
-    -- Original constant-based forms
+local function make_opaque_pred(k)
     local pos_idx, zero_idx
     for i, v in ipairs(k) do
         if type(v) == 'number' then
@@ -278,20 +262,31 @@ local function make_opaque_pred(k)
         if pos_idx and zero_idx then break end
     end
     if not pos_idx then
-        k[#k + 1] = math.random(1, 9999)
-        pos_idx = #k
+        pos_idx = find_or_add_const(k, math.random(1, 9999))
     end
     if not zero_idx then
-        k[#k + 1] = 0
-        zero_idx = #k
+        zero_idx = find_or_add_const(k, 0)
     end
 
-    local form = math.random(4)
+    -- All predicates are 100% pure-VM (zero _ENV/global access -> immune to custom setfenv)
+    local form = math.random(6)
     if form == 1 then
-        return {{OP.LOADK, pos_idx}, {OP.DUP}, {OP.EQ}}
+        -- #{} == 0 (table allocation + length check)
+        return {{OP.NEWTABLE}, {OP.LEN}, {OP.LOADK, zero_idx}, {OP.EQ}}
     elseif form == 2 then
-        return {{OP.LOADK, pos_idx}, {OP.LOADK, zero_idx}, {OP.GE}}
+        -- #(s1 .. s2) == (#s1 + #s2)
+        local s1 = rand_tag_str(math.random(2, 4))
+        local s2 = rand_tag_str(math.random(2, 4))
+        local s1_i = find_or_add_const(k, s1)
+        local s2_i = find_or_add_const(k, s2)
+        local ln_i = find_or_add_const(k, #s1 + #s2)
+        return {{OP.LOADK, s1_i}, {OP.LOADK, s2_i}, {OP.CONCAT, 2}, {OP.LEN}, {OP.LOADK, ln_i}, {OP.EQ}}
     elseif form == 3 then
+        -- (x % x) == 0 for integer x >= 1
+        return {{OP.LOADK, pos_idx}, {OP.DUP}, {OP.MOD}, {OP.LOADK, zero_idx}, {OP.EQ}}
+    elseif form == 4 then
+        return {{OP.LOADK, pos_idx}, {OP.DUP}, {OP.EQ}}
+    elseif form == 5 then
         return {{OP.LOADK, pos_idx}, {OP.LOADK, zero_idx}, {OP.GT}}
     else
         return {{OP.LOADK, pos_idx}, {OP.DUP}, {OP.MUL}, {OP.LOADK, zero_idx}, {OP.GE}}

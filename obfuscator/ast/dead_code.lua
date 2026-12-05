@@ -4,24 +4,58 @@ local rnd_id = C.rnd_id
 local N, S, ID, FLS     = C.N, C.S, C.ID, C.FLS
 local BINOP, ASSIGN, LOCAL, BLOCK, IF = C.BINOP, C.ASSIGN, C.LOCAL, C.BLOCK, C.IF
 
+local UNOP   = C.UNOP
+
 local M = {}
 
 local DEAD_VARIANTS = 4
 
+local function rand_str(len)
+    local chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    local t = {}
+    for i = 1, len do
+        local idx = math.random(1, #chars)
+        t[i] = chars:sub(idx, idx)
+    end
+    return table.concat(t)
+end
+
+local function make_opaque_false()
+    local form = math.random(4)
+    if form == 1 then
+        -- #{} > k (always false for k >= 0; zero global dependency)
+        return BINOP('>', UNOP('#', {type='table', fields={}}), N(math.random(0, 7)))
+    elseif form == 2 then
+        -- #long_str < #short_str (always false)
+        local s1 = rand_str(math.random(5, 9))
+        local s2 = rand_str(math.random(1, 3))
+        return BINOP('<', UNOP('#', S(s1)), UNOP('#', S(s2)))
+    elseif form == 3 then
+        -- (a * a + b) < 0 (always false for integers a, b > 0)
+        local a = math.random(3, 97)
+        local b = math.random(1, 50)
+        return BINOP('<', BINOP('+', BINOP('*', N(a), N(a)), N(b)), N(0))
+    else
+        -- not (#{} == 0) (always false)
+        return UNOP('not', BINOP('==', UNOP('#', {type='table', fields={}}), N(0)))
+    end
+end
+
 local function make_dead_stmt()
     local variant = math.random(DEAD_VARIANTS)
+    local cond    = make_opaque_false()
     if variant == 2 then
         local A = rnd_id(); local B = rnd_id(); local C_ = rnd_id()
         local v1 = math.random(100, 999)
         local v2 = math.random(2, 9)
         local v3 = math.random(10, 99)
         return IF(
-            { FLS() },
+            { cond },
             { BLOCK({
                 LOCAL({ A, B, C_ }, { N(v1), N(v2), N(v3) }),
                 ASSIGN({ ID(A) },   { BINOP('*', ID(A), ID(B)) }),
                 ASSIGN({ ID(C_) },  { BINOP('-', ID(A), BINOP('+', ID(B), ID(C_))) }),
-                ASSIGN({ ID(B) },   { BINOP('..', S("x"), BINOP('..', S("y"), S("z"))) }),
+                ASSIGN({ ID(B) },   { BINOP('..', S(rand_str(3)), BINOP('..', S(rand_str(3)), S(rand_str(3)))) }),
             }) },
             nil
         )
@@ -30,7 +64,7 @@ local function make_dead_stmt()
         local s1 = tostring(math.random(1000, 9999))
         local s2 = tostring(math.random(1000, 9999))
         return IF(
-            { FLS() },
+            { cond },
             { BLOCK({
                 LOCAL({ A }, { BINOP('..', S(s1), S(s2)) }),
                 ASSIGN({ ID(A) }, { BINOP('..', ID(A), S("_")) }),
@@ -44,7 +78,7 @@ local function make_dead_stmt()
         local v2 = math.random(2, 8)
         local v3 = math.random(1, 99)
         return IF(
-            { FLS() },
+            { cond },
             { BLOCK({
                 LOCAL({ A, B }, { N(v1), N(v2) }),
                 ASSIGN({ ID(A) },  { BINOP('/', ID(A), ID(B)) }),
@@ -59,11 +93,11 @@ local function make_dead_stmt()
         local seed  = math.random(2000, 9000)
         local delta = math.random(4, 29)
         return IF(
-            { FLS() },
+            { cond },
             { BLOCK({
                 LOCAL({ A, B }, { N(seed), N(seed - delta) }),
                 ASSIGN({ ID(A) }, { BINOP('+', ID(A), ID(B)) }),
-                ASSIGN({ ID(B) }, { BINOP('..', S("_"), S("_")) }),
+                ASSIGN({ ID(B) }, { BINOP('..', S(rand_str(4)), S(rand_str(4))) }),
             }) },
             nil
         )
@@ -73,9 +107,7 @@ end
 local function inject_dead_code(ast)
     local function decorate(block)
         if #block.stmts == 0 then return end
-        table.insert(block.stmts, 1, make_dead_stmt())
-        for i = 2, #block.stmts do
-            local s = block.stmts[i]
+        for _, s in ipairs(block.stmts) do
             local t = s.type
             if t == 'if' then
                 for _, b in ipairs(s.blocks) do decorate(b) end
@@ -88,6 +120,8 @@ local function inject_dead_code(ast)
                 decorate(s.body.body)
             end
         end
+        local pos = math.random(1, #block.stmts)
+        table.insert(block.stmts, pos, make_dead_stmt())
     end
     decorate(ast)
 end

@@ -39,9 +39,9 @@ local ast    = par.parse(tokens)
 
 -- ── AST-level passes (source transforms) ──────────────────────────────────────
 if not DISABLED["rename"]   then ast_rename.apply(ast)   end
+if not DISABLED["flatten"]  then ast_flatten.apply(ast)  end
 if not DISABLED["deadcode"] then ast_dead.apply(ast)     end
 if not DISABLED["fracture"] then ast_fracture.apply(ast) end
-if not DISABLED["flatten"]  then ast_flatten.apply(ast)  end
 
 local proto = com.compile(ast)
 

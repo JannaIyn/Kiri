@@ -29,6 +29,7 @@ function M.new(level)
         ['protos']=true,['salt']=true,['enc']=true,['stop']=true,['sign']=true,
         ['mul']=true,['esign']=true,['r1']=true,['r2']=true,['r3']=true,
         ['off']=true,['len']=true,['parse_num']=true,
+        ['lo']=true,['hi']=true,['res']=true,['hb']=true,
     }
 
     local CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -86,19 +87,26 @@ function M.new(level)
     local NAME_OPX       = mangle()
     local NAME_CHAR      = mangle()
     local NAME_G         = mangle()
+    local NAME_G2        = mangle()
+    local NAME_ANK1      = mangle()
+    local NAME_ANK2      = mangle()
+    local NAME_ISCFN     = mangle()
     local NAME_BLOB      = mangle()
     local NAME_STRBOB    = mangle()
     local NAME_NIB       = mangle()
     local NAME_KEY3      = (level >= 3) and mangle() or nil
     local NAME_DS        = mangle()
     local NAME_DOFF      = math.random(1, 251)
+    local NAME_DSTEP     = math.random(1, 251)
     local NAME_NALPHA    = mangle()
     local NAME_NATAB     = mangle()
     local NAME_BXOR      = mangle()
 
     local NAME_PCALL  = mangle()
+    local NAME_XPCALL = mangle()
     local NAME_ERROR  = mangle()
     local NAME_TOSTR  = mangle()
+    local NAME_TONUM  = mangle()
     local NAME_RAND   = mangle()
     local NAME_TYPE   = mangle()
     local NAME_RAWGET = mangle()
@@ -121,14 +129,16 @@ function M.new(level)
     local NAME_GRMT   = mangle()
     local NAME_TYPOF  = mangle()
     local NAME_SETMT  = mangle()
-    local _GETMT_1    = mangle()   -- first allocation (shadowed by second below)
+    local NAME_GETMT  = mangle()
     local NAME_GETFNV = mangle()
+    local NAME_SETFNV = mangle()
+    local NAME_ISCC   = mangle()
+    local NAME_ISLC   = mangle()
 
     local NAME_UNPACK  = mangle()
     local NAME_SELECT  = mangle()
     local NAME_TYPET   = mangle()
     local NAME_NEXT    = mangle()
-    local NAME_GETMT   = mangle()  -- second allocation — this is the one actually used
     local NAME_BOX     = mangle()
     local NAME_BTC     = mangle()
     local NAME_KFN     = mangle()
@@ -330,36 +340,53 @@ function M.new(level)
     local PRIME_POOL = {}
     do
         local seen = {}
-        while #PRIME_POOL < 43 do
+        while #PRIME_POOL < 64 do
             local v = math.random(4001, 99999)
             if not seen[v] then seen[v] = true; PRIME_POOL[#PRIME_POOL+1] = v end
         end
     end
 
     local function obf_num(v)
-        if v == 0 then return "0" end
-        local mode = math.random(5)
+        if v == 0 then
+            local k = math.random(3)
+            if k == 1 then return "(" .. NAME_ANK1 .. "-4)"
+            elseif k == 2 then return "(" .. NAME_ANK2 .. "-7)"
+            else return "(" .. NAME_ANK2 .. "-" .. NAME_ANK1 .. "-3)" end
+        end
+        local mode = math.random(6)
         if mode == 1 then
+            local q = math.floor(v / 4)
+            local r = v - q * 4
+            local P = math.random(5, 137)
+            return "((" .. (q + P) .. "-" .. P .. ")*" .. NAME_ANK1 .. "+" .. r .. ")"
+        elseif mode == 2 then
+            local q = math.floor(v / 7)
+            local r = v - q * 7
+            local P = math.random(5, 137)
+            return "((" .. (q + P) .. "-" .. P .. ")*" .. NAME_ANK2 .. "+" .. r .. ")"
+        elseif mode == 3 then
+            local k = (math.random(2) == 1) and 11 or 28
+            local ek = (k == 11) and ("(" .. NAME_ANK1 .. "+" .. NAME_ANK2 .. ")")
+                                 or  ("(" .. NAME_ANK1 .. "*" .. NAME_ANK2 .. ")")
+            local q = math.floor(v / k)
+            local r = v - q * k
+            local P = math.random(3, 97)
+            return "((" .. (q + P) .. "-" .. P .. ")*" .. ek .. "+" .. r .. ")"
+        elseif mode == 4 then
             local A = math.random(7, 200)
             local B = math.floor(v / A)
             local C = v - A * B
             if math.random(2) == 1 and A > C + 1 then
-                return "(" .. A .. "*" .. (B + 1) .. "-" .. (A - C) .. ")"
+                return "(" .. A .. "*" .. (B + 1) .. "-" .. (A - C) .. "+(" .. NAME_ANK1 .. "-4))"
             else
-                return "(" .. A .. "*" .. B .. "+" .. C .. ")"
+                return "(" .. A .. "*" .. B .. "+" .. C .. "+(" .. NAME_ANK2 .. "-7))"
             end
-        elseif mode == 2 then
-            local P = math.random(3, 97)
-            return "((" .. (v + P) .. ")-" .. P .. ")"
-        elseif mode == 3 then
-            local P1 = math.random(3, 97); local P2 = math.random(3, 97)
-            return "((" .. (v + P1 + P2) .. ")-(" .. (P1 + P2) .. "))"
-        elseif mode == 4 then
+        elseif mode == 5 then
             local P = math.random(3, 131)
-            return "((function()return " .. (v + P) .. " end)()-" .. P .. ")"
+            return "((function()return " .. (v + P + 4) .. " end)()-" .. NAME_ANK1 .. "-" .. P .. ")"
         else
             local F = math.random(2, 6); local P = math.random(3, 97)
-            return "(((" .. (v * F + P) .. ")-" .. P .. ")/" .. F .. ")"
+            return "(((" .. (v * F + P + 7) .. ")-" .. NAME_ANK2 .. "-" .. P .. ")/" .. F .. ")"
         end
     end
 
@@ -415,7 +442,7 @@ function M.new(level)
         local n = #s
         assert(n < 64, "enc_name: string too long")
         local bytes = {}
-        for i2 = 1, n do bytes[i2] = (s:byte(i2) + NAME_DOFF) % 256 end
+        for i2 = 1, n do bytes[i2] = (s:byte(i2) + NAME_DOFF + i2 * NAME_DSTEP) % 256 end
         while #bytes % 3 ~= 0 do bytes[#bytes+1] = math.random(0, 255) end
         local chars = { _NA_CHARS[n + 1] }
         for i2 = 1, #bytes, 3 do
@@ -446,6 +473,7 @@ function M.new(level)
         nextP                = nextP,
         nextP_value          = nextP_value,
         NAME_DOFF            = NAME_DOFF,
+        NAME_DSTEP           = NAME_DSTEP,
         _NA_STR              = _NA_STR,
         _NA_CHARS            = _NA_CHARS,
         SENTINEL_PFX_EXPR    = SENTINEL_PFX_EXPR,
@@ -472,6 +500,10 @@ function M.new(level)
         NAME_OPX             = NAME_OPX,
         NAME_CHAR            = NAME_CHAR,
         NAME_G               = NAME_G,
+        NAME_G2              = NAME_G2,
+        NAME_ANK1            = NAME_ANK1,
+        NAME_ANK2            = NAME_ANK2,
+        NAME_ISCFN           = NAME_ISCFN,
         NAME_BLOB            = NAME_BLOB,
         NAME_STRBOB          = NAME_STRBOB,
         NAME_NIB             = NAME_NIB,
@@ -481,8 +513,10 @@ function M.new(level)
         NAME_NATAB           = NAME_NATAB,
         NAME_BXOR            = NAME_BXOR,
         NAME_PCALL           = NAME_PCALL,
+        NAME_XPCALL          = NAME_XPCALL,
         NAME_ERROR           = NAME_ERROR,
         NAME_TOSTR           = NAME_TOSTR,
+        NAME_TONUM           = NAME_TONUM,
         NAME_RAND            = NAME_RAND,
         NAME_TYPE            = NAME_TYPE,
         NAME_RAWGET          = NAME_RAWGET,
@@ -507,6 +541,9 @@ function M.new(level)
         NAME_SETMT           = NAME_SETMT,
         NAME_GETMT           = NAME_GETMT,
         NAME_GETFNV          = NAME_GETFNV,
+        NAME_SETFNV          = NAME_SETFNV,
+        NAME_ISCC            = NAME_ISCC,
+        NAME_ISLC            = NAME_ISLC,
         NAME_UNPACK          = NAME_UNPACK,
         NAME_SELECT          = NAME_SELECT,
         NAME_TYPET           = NAME_TYPET,

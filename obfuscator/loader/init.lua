@@ -29,13 +29,15 @@ function M.build(params)
 
     local vm_src, dec_src = vm_patch_mod.patch(vm_mod.VM_SOURCE, cg.DECODER_SOURCE, N, opc_pool)
 
-    -- Pre-allocate all 23 gate primes BEFORE building blob so we can derive BASE_G.
-    -- Indices 1,2,3,21,22 are the 5 universal "pass" checks (C1,C2,C3,C16,C17).
-    -- BASE_G is baked into the poly mask; patching g=0 now produces wrong decryption.
+    -- Pre-allocate 32 gate primes BEFORE building blob so we can derive BASE_G and BASE_G2.
+    -- Gate 1 universal passes: 1, 2, 3, 21, 26, 27
+    -- Gate 2 universal passes: 28, 29, 30, 31, 32
     local _gate_primes = {}
-    for _ = 1, 25 do _gate_primes[#_gate_primes + 1] = N.nextP_value() end
-    local _BASE_G = _gate_primes[1] + _gate_primes[2] + _gate_primes[3]
-                 + _gate_primes[21] + _gate_primes[22]
+    for _ = 1, 32 do _gate_primes[#_gate_primes + 1] = N.nextP_value() end
+    local _BASE_G  = _gate_primes[1] + _gate_primes[2] + _gate_primes[3]
+                  + _gate_primes[21] + _gate_primes[26] + _gate_primes[27]
+    local _BASE_G2 = _gate_primes[28] + _gate_primes[29] + _gate_primes[30]
+                  + _gate_primes[31] + _gate_primes[32]
 
     local blob_data  = blob_mod.build(enc, key1, key2, key3, master_key, level, N, _BASE_G)
     local chunks     = blob_data.chunks
@@ -66,22 +68,36 @@ function M.build(params)
     end
 
     L("return (function()")
-    L("    local " .. N.NAME_CHAR .. " = setmetatable({},{__index=function(_,b)return string.char(b)end})")
+    L("    local " .. N.NAME_ANK1 .. " = #tostring(true)")
+    L("    local " .. N.NAME_ANK2 .. " = #type(false)")
+    do
+        local _ci = mangle()
+        local _cf = mangle()
+        L("    local " .. N.NAME_CHAR .. " = {}")
+        if math.random(2) == 1 then
+            L("    do local " .. _cf .. "=string.char for " .. _ci .. "=" .. obf_num(0) .. "," .. obf_num(255) .. " do " .. N.NAME_CHAR .. "[" .. _ci .. "]=" .. _cf .. "(" .. _ci .. ") end end")
+        else
+            L("    do local " .. _cf .. "=string.char for " .. _ci .. "=" .. obf_num(255) .. "," .. obf_num(0) .. ",-1 do " .. N.NAME_CHAR .. "[" .. _ci .. "]=" .. _cf .. "(" .. _ci .. ") end end")
+        end
+    end
     L("    local " .. N.NAME_NALPHA .. " = " .. '"' .. N._NA_STR .. '"')
 
     do
-        local _li  = mangle()
-        local _ss  = mangle()
-        local _mf  = mangle()
-        local _dn  = mangle()
-        local _dr  = mangle()
-        local _dv0 = mangle()
-        local _dv1 = mangle()
-        local _dv2 = mangle()
-        local _dv3 = mangle()
-        local _db0 = mangle()
-        local _db1 = mangle()
-        local _db2 = mangle()
+        local _li   = mangle()
+        local _ss   = mangle()
+        local _mf   = mangle()
+        local _dn   = mangle()
+        local _dr   = mangle()
+        local _dv0  = mangle()
+        local _dv1  = mangle()
+        local _dv2  = mangle()
+        local _dv3  = mangle()
+        local _db0  = mangle()
+        local _db1  = mangle()
+        local _db2  = mangle()
+        local _doff = mangle()
+        local _dstp = mangle()
+        local _pos  = mangle()
         L("    local " .. N.NAME_NATAB .. " = {}")
         L("    do local " .. _ss .. "=string.sub local " .. _li .. "=1 while " .. _li .. "<=64 do "
             .. N.NAME_NATAB .. "[" .. _ss .. "(" .. N.NAME_NALPHA .. "," .. _li .. "," .. _li .. ")]=" .. _li .. "-1 "
@@ -89,7 +105,10 @@ function M.build(params)
         L("    local function " .. N.NAME_DS .. "(s)")
         L("        local " .. _ss .. "=string.sub local " .. _mf .. "=math.floor")
         L("        local " .. _dn .. "=" .. N.NAME_NATAB .. "[" .. _ss .. "(s,1,1)]")
+        L("        local " .. _doff .. "=" .. obf_num(N.NAME_DOFF))
+        L("        local " .. _dstp .. "=" .. obf_num(N.NAME_DSTEP))
         L("        local " .. _dr .. "=''")
+        L("        local " .. _pos .. "=0")
         L("        local " .. _li .. "=2 while " .. _li .. "<=#s do")
         L("            local " .. _dv0 .. "=" .. N.NAME_NATAB .. "[" .. _ss .. "(s," .. _li .. "," .. _li .. ")] or 0")
         L("            local " .. _dv1 .. "=" .. N.NAME_NATAB .. "[" .. _ss .. "(s," .. _li .. "+1," .. _li .. "+1)] or 0")
@@ -98,9 +117,9 @@ function M.build(params)
         L("            local " .. _db0 .. "=" .. _dv0 .. "*4+" .. _mf .. "(" .. _dv1 .. "/16)")
         L("            local " .. _db1 .. "=(" .. _dv1 .. "%16)*16+" .. _mf .. "(" .. _dv2 .. "/4)")
         L("            local " .. _db2 .. "=(" .. _dv2 .. "%4)*64+" .. _dv3)
-        L("            " .. _dr .. "=" .. _dr .. ".." .. N.NAME_CHAR .. "[(" .. _db0 .. "-" .. obf_num(N.NAME_DOFF) .. ")%256]")
-        L("            if #" .. _dr .. "<" .. _dn .. " then " .. _dr .. "=" .. _dr .. ".." .. N.NAME_CHAR .. "[(" .. _db1 .. "-" .. obf_num(N.NAME_DOFF) .. ")%256] end")
-        L("            if #" .. _dr .. "<" .. _dn .. " then " .. _dr .. "=" .. _dr .. ".." .. N.NAME_CHAR .. "[(" .. _db2 .. "-" .. obf_num(N.NAME_DOFF) .. ")%256] end")
+        L("            " .. _pos .. "=" .. _pos .. "+1 " .. _dr .. "=" .. _dr .. ".." .. N.NAME_CHAR .. "[(" .. _db0 .. "-" .. _doff .. "-" .. _pos .. "*" .. _dstp .. ")%256]")
+        L("            if #" .. _dr .. "<" .. _dn .. " then " .. _pos .. "=" .. _pos .. "+1 " .. _dr .. "=" .. _dr .. ".." .. N.NAME_CHAR .. "[(" .. _db1 .. "-" .. _doff .. "-" .. _pos .. "*" .. _dstp .. ")%256] end")
+        L("            if #" .. _dr .. "<" .. _dn .. " then " .. _pos .. "=" .. _pos .. "+1 " .. _dr .. "=" .. _dr .. ".." .. N.NAME_CHAR .. "[(" .. _db2 .. "-" .. _doff .. "-" .. _pos .. "*" .. _dstp .. ")%256] end")
         L("            " .. _li .. "=" .. _li .. "+4")
         L("        end")
         L("        return " .. _dr)
@@ -109,8 +128,10 @@ function M.build(params)
 
     local _regulars = {
         function() L("    local " .. N.NAME_PCALL  .. " = pcall") end,
+        function() L("    local " .. N.NAME_XPCALL .. " = xpcall") end,
         function() L("    local " .. N.NAME_ERROR  .. " = error") end,
         function() L("    local " .. N.NAME_TOSTR  .. " = tostring") end,
+        function() L("    local " .. N.NAME_TONUM  .. " = tonumber") end,
         function() L("    local " .. N.NAME_RAND   .. " = math.random") end,
         function() L("    local " .. N.NAME_TYPE   .. " = type") end,
         function() L("    local " .. N.NAME_RAWGET .. " = (function(_rg) return function(t,k) local ok,v=pcall(_rg,t,k) if ok then return v end return nil end end)(rawget)") end,
@@ -135,6 +156,9 @@ function M.build(params)
         function() L("    local " .. N.NAME_SETMT  .. " = " .. N.NAME_GENV .. "[" .. DS("setmetatable") .. "]") end,
         function() L("    local " .. N.NAME_GETMT  .. " = " .. N.NAME_GENV .. "[" .. DS("getmetatable") .. "]") end,
         function() L("    local " .. N.NAME_GETFNV .. " = " .. N.NAME_GENV .. "[" .. DS("getfenv") .. "]") end,
+        function() L("    local " .. N.NAME_SETFNV .. " = " .. N.NAME_GENV .. "[" .. DS("setfenv") .. "]") end,
+        function() L("    local " .. N.NAME_ISCC   .. " = " .. N.NAME_GENV .. "[" .. DS("iscclosure") .. "]") end,
+        function() L("    local " .. N.NAME_ISLC   .. " = " .. N.NAME_GENV .. "[" .. DS("islclosure") .. "]") end,
     }
     local N_REG = #_regulars
     for ci = 1, N_CHUNKS do chunks[ci].reg_slot = math.random(1, N_REG) end
@@ -220,7 +244,7 @@ function M.build(params)
         if math.random((level >= 2) and 4 or 8) == 1 then emit_dead_block("    ") end
     end
 
-    at_mod.emit(L, N, _gate_primes)
+    at_mod.emit_gate1(L, N, _gate_primes)
 
     do
         local _n_dead = math.random(2, 4)
@@ -386,7 +410,15 @@ function M.build(params)
     L("    end")
 
     L(dec_src)
-    L("    local " .. N.NAME_OPX .. " = " .. obf_num(opx_seed))
+    at_mod.emit_gate2(L, N, _gate_primes, _BASE_G)
+    do
+        local _gmk3 = math.random(1, 127) * 2 + 1
+        local _gmk4 = math.random(1, 127) * 2 + 1
+        local _gkv2 = mangle()
+        L("    local " .. _gkv2 .. " = (" .. N.NAME_G2 .. " - " .. obf_num(_BASE_G2) .. ") % " .. obf_num(256))
+        L("    local " .. N.NAME_OPX .. " = " .. obf_num(opx_seed) .. " + " .. _gkv2 .. "*" .. obf_num(_gmk3))
+        L("    for i=1,#" .. N.NAME_MK .. " do " .. N.NAME_MK .. "[i]=(" .. N.NAME_MK .. "[i]+" .. _gkv2 .. "*" .. obf_num(_gmk4) .. ")%256 end")
+    end
     L("    local " .. N.NAME_PROTO .. " = " .. N.NAME_DECODE
         .. "(" .. N.NAME_DECODED .. ", " .. N.NAME_TAGS
         .. ", " .. N.NAME_MK .. ", " .. N.NAME_OPX .. ")")

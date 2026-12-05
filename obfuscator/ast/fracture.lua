@@ -44,29 +44,37 @@ local function fracture_exprs(ast)
                     e.a = BINOP('+', e.a, N(pad))
                     e.b = BINOP('+', e.b, N(pad))
                 end
-            elseif e.op == '*' and math.random(4) == 1 then
-                local at = e.a.type
-                if at == 'name' or at == 'num' then
-                    local pad    = math.random(1, 15)
-                    local dup_a  = (at == 'name') and ID(e.a.value) or N(e.a.value)
-                    local minuend    = BINOP('*', e.a, BINOP('+', e.b, N(pad)))
-                    local subtrahend = BINOP('*', dup_a, N(pad))
-                    e.type = 'binop'; e.op = '-'
-                    e.a    = minuend; e.b  = subtrahend
-                end
+            elseif e.op == '*' and math.random(4) == 1
+                    and is_numeric_expr(e.a) and is_numeric_expr(e.b) then
+                local pad        = math.random(1, 15)
+                local minuend    = BINOP('*', e.a, BINOP('+', e.b, N(pad)))
+                local subtrahend = BINOP('*', e.a, N(pad))
+                e.type = 'binop'; e.op = '-'
+                e.a    = minuend; e.b  = subtrahend
             end
-        elseif t == 'num' and math.random(5) == 1 then
+        elseif t == 'num' and math.random(2) == 1
+                and type(e.value) == 'number' and e.value == e.value
+                and math.abs(e.value) <= 10000000 and math.floor(e.value) == e.value then
             local v    = e.value
             local P    = math.random(3, 97)
-            local mode = math.random(2)
-            e.type = 'binop'; e.op = '-'; e.value = nil
+            local mode = math.random(3)
+            e.value = nil
             if mode == 1 then
+                e.type = 'binop'; e.op = '-'
                 e.a = BINOP('+', N(v), N(P))
                 e.b = N(P)
-            else
+            elseif mode == 2 then
                 local Q = math.random(3, 97)
+                e.type = 'binop'; e.op = '-'
                 e.a = BINOP('+', BINOP('+', N(v), N(P)), N(Q))
                 e.b = BINOP('+', N(P), N(Q))
+            else
+                local A = math.random(2, 13)
+                local B = math.floor(v / A)
+                local R = v - A * B
+                e.type = 'binop'; e.op = '+'
+                e.a = BINOP('*', N(A), N(B))
+                e.b = N(R)
             end
         elseif t == 'paren' then
             rw_expr(e.inner)

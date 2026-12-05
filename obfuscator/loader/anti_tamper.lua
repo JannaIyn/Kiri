@@ -1,10 +1,20 @@
 
 local M = {}
 
-function M.emit(L, N, gate_primes)
+local function rand_ident(len)
+    local chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+    local t = { "__k" }
+    for _ = 1, len do
+        local idx = math.random(1, #chars)
+        t[#t + 1] = chars:sub(idx, idx)
+    end
+    return table.concat(t)
+end
+
+function M.emit_gate1(L, N, GP)
     local DS      = N.DS
     local obf_num = N.obf_num
-    local GP      = gate_primes
+    local mangle  = N.mangle
 
     local NAME_G       = N.NAME_G
     local NAME_PCALL   = N.NAME_PCALL
@@ -14,18 +24,10 @@ function M.emit(L, N, gate_primes)
     local NAME_TYPE    = N.NAME_TYPE
     local NAME_GENV    = N.NAME_GENV
     local NAME_DUMP    = N.NAME_DUMP
-    local NAME_BYTE    = N.NAME_BYTE
     local NAME_CHR2    = N.NAME_CHR2
-    local NAME_TCAT    = N.NAME_TCAT
-    local NAME_TUNP    = N.NAME_TUNP
     local NAME_GINFO   = N.NAME_GINFO
-    local NAME_GHOOK   = N.NAME_GHOOK
-    local NAME_SETHK   = N.NAME_SETHK
-    local NAME_GLOCAL  = N.NAME_GLOCAL
-    local NAME_GUPVAL  = N.NAME_GUPVAL
     local NAME_DINFO   = N.NAME_DINFO
     local NAME_GRMT    = N.NAME_GRMT
-    local NAME_TYPOF   = N.NAME_TYPOF
     local NAME_SETMT   = N.NAME_SETMT
     local NAME_RAWGET  = N.NAME_RAWGET
     local NAME_GETMT   = N.NAME_GETMT
@@ -47,47 +49,26 @@ function M.emit(L, N, gate_primes)
     local GMN_PROBE  = N.GMN_PROBE
     local GMN_DOK    = N.GMN_DOK
     local GMN_WC     = N.GMN_WC
-    local GMN_RBXOK  = N.GMN_RBXOK
-    local GMN_C6     = N.GMN_C6
-    local GMN_MT     = N.GMN_MT
-    local GMN_GP     = N.GMN_GP
-    local GMN_C7     = N.GMN_C7
-    local GMN_C12    = N.GMN_C12
-    local GMN_C13    = N.GMN_C13
-    local GMN_C14    = N.GMN_C14
-    local GMN_C15    = N.GMN_C15
-    local GMN_RSVC   = N.GMN_RSVC
-    local GMN_CONN   = N.GMN_CONN
-    local GMN_TYP    = N.GMN_TYP
     local GMN_C16    = N.GMN_C16
-    local GMN_C17    = N.GMN_C17
-    local GMN_C18    = N.GMN_C18
-    local GMN_C19    = N.GMN_C19
-    local GMN_HOK    = N.GMN_HOK
-    local GMN_HK     = N.GMN_HK
-    local GMN_C20    = N.GMN_C20
-    local GMN_GLOK   = N.GMN_GLOK
     local GMN_PMT    = N.GMN_PMT
     local GMN_TOBJ   = N.GMN_TOBJ
-    local GMN_FENV1  = N.GMN_FENV1
-    local GMN_FEMT   = N.GMN_FEMT
 
-    L("    local " .. NAME_G .. " = 0")
+    L("    local " .. NAME_G .. " = " .. obf_num(0))
     L("    do")
 
-    local _larg    = NAME_CHR2 .. "(" .. obf_num(108) .. ")"
+    local _larg     = NAME_CHR2 .. "(" .. obf_num(108) .. ")"
     local _lua_what = NAME_CHR2 .. "(" .. obf_num(76) .. ").."
                    .. NAME_CHR2 .. "(" .. obf_num(117) .. ").."
                    .. NAME_CHR2 .. "(" .. obf_num(97) .. ")"
 
-    -- C1: pcall is a C closure
+    -- C1: pcall is a C/Lua closure
     L("        local " .. GMN_OK .. ", " .. GMN_INFO .. " = " .. NAME_PCALL
         .. "(" .. NAME_GINFO .. ", " .. NAME_PCALL .. ")")
     L("        local " .. GMN_CV .. " = " .. NAME_CHR2 .. "(" .. obf_num(67) .. ")")
     L("        local " .. GMN_C1 .. " = (not " .. NAME_GINFO .. ") or (" .. GMN_OK
         .. " and " .. GMN_INFO .. " and (" .. GMN_INFO .. "[" .. DS("what") .. "] == " .. GMN_CV
         .. " or " .. GMN_INFO .. "[" .. DS("what") .. "] == " .. _lua_what .. "))")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C1 .. " and " .. obf_num(GP[1]) .. " or 0)")
+    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C1 .. " and " .. obf_num(GP[1]) .. " or " .. obf_num(0) .. ")")
 
     -- C2: error round-trip
     L("        local " .. GMN_ID .. " = " .. SENTINEL .. " .. " .. NAME_TOSTR
@@ -97,11 +78,11 @@ function M.emit(L, N, gate_primes)
         .. "(" .. NAME_ERROR .. ", " .. GMN_ID .. ", 0)")
     L("        local " .. GMN_C2 .. " = (not " .. GMN_ES .. ") and "
         .. NAME_TOSTR .. "(" .. GMN_EM .. "):find(" .. GMN_ID .. ", 1, true) ~= nil")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C2 .. " and " .. obf_num(GP[2]) .. " or 0)")
+    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C2 .. " and " .. obf_num(GP[2]) .. " or " .. obf_num(0) .. ")")
 
     -- C3: relative-line anti-beautifier
     local _larg_sl = NAME_CHR2 .. "(" .. obf_num(83) .. ").." .. NAME_CHR2 .. "(" .. obf_num(108) .. ")"
-    L("        local " .. GMN_LN .. " = 0")
+    L("        local " .. GMN_LN .. " = " .. obf_num(0))
     L("        if " .. NAME_GINFO .. " then")
     L("            local " .. GMN_OK .. ", " .. GMN_INFO .. " = " .. NAME_PCALL
         .. "(" .. NAME_GINFO .. ", 2, " .. _larg_sl .. ")")
@@ -120,9 +101,9 @@ function M.emit(L, N, gate_primes)
     L("            if " .. GMN_OK .. " and " .. NAME_TYPE .. "(" .. GMN_N_VAR
         .. ") == " .. DS("number") .. " then " .. GMN_LN .. " = " .. GMN_N_VAR .. " end")
     L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + ((" .. GMN_LN .. " <= 20) and " .. obf_num(GP[3]) .. " or 0)")
+    L("        " .. NAME_G .. " = " .. NAME_G .. " + ((" .. GMN_LN .. " <= " .. obf_num(20) .. ") and " .. obf_num(GP[3]) .. " or " .. obf_num(0) .. ")")
 
-    -- C4: string.dump succeeds on Lua fn, fails on C stdlib fns
+    -- C4 + C5..C13: string.dump succeeds on Lua fn, fails on C stdlib fns
     L("        if " .. NAME_DUMP .. " then")
     L("            local " .. GMN_PROBE .. " = function() return 1 end")
     L("            local " .. GMN_DOK .. " = " .. NAME_PCALL
@@ -134,7 +115,7 @@ function M.emit(L, N, gate_primes)
     L("                    local " .. GMN_WC .. " = (not " .. GMN_OK
         .. ") or (" .. GMN_INFO .. " and (" .. GMN_INFO .. "[" .. DS("what") .. "] == " .. GMN_CV
         .. " or " .. GMN_INFO .. "[" .. DS("what") .. "] == " .. _lua_what .. "))")
-    L("                    " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_WC .. " and 0 or " .. obf_num(GP[5]) .. ")")
+    L("                    " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_WC .. " and " .. obf_num(0) .. " or " .. obf_num(GP[5]) .. ")")
     L("                end")
 
     local _ds_labels = {
@@ -145,87 +126,12 @@ function M.emit(L, N, gate_primes)
     for _, lf in ipairs(_ds_labels) do
         _gpi = _gpi + 1
         local p = obf_num(GP[_gpi])
-        L('                do local _ds=' .. NAME_PCALL .. '(' .. NAME_DUMP .. ',' .. lf
-            .. ') ' .. NAME_G .. '=' .. NAME_G .. '+(_ds and ' .. p .. ' or 0) end')
+        L("                do local _ds=" .. NAME_PCALL .. "(" .. NAME_DUMP .. "," .. lf
+            .. ") " .. NAME_G .. "=" .. NAME_G .. "+(_ds and " .. p .. " or 0) end")
     end
 
     L("            end")
     L("        end")
-
-    -- C6: Roblox __namecall metatable integrity
-    L("        local " .. GMN_RBXOK .. " = false")
-    L("        if " .. NAME_GENV .. " and " .. NAME_GENV .. "[" .. DS("game") .. "] then")
-    L("            " .. GMN_RBXOK .. " = " .. NAME_PCALL .. "(" .. NAME_GENV
-        .. "[" .. DS("game") .. "][" .. DS("IsA") .. "], " .. NAME_GENV
-        .. "[" .. DS("game") .. "], " .. DS("DataModel") .. ")")
-    L("        end")
-    L("        local " .. GMN_C6 .. " = true")
-    L("        if " .. GMN_RBXOK .. " and " .. NAME_GRMT .. " and " .. NAME_GENV
-        .. " and " .. NAME_GENV .. "[" .. DS("game") .. "] then")
-    L("            local " .. GMN_OK .. ", " .. GMN_MT .. " = " .. NAME_PCALL
-        .. "(" .. NAME_GRMT .. ", game)")
-    L("            " .. GMN_C6 .. " = (not " .. GMN_OK .. ") or " .. GMN_MT .. " == nil"
-        .. " or " .. NAME_TYPOF .. "(" .. GMN_MT .. ") ~= " .. DS("table")
-        .. " or (" .. NAME_RAWGET .. "(" .. GMN_MT .. ", " .. DS("__namecall") .. ") ~= nil"
-        .. " or " .. NAME_RAWGET .. "(" .. GMN_MT .. ", " .. DS("__index") .. ") ~= nil"
-        .. " or " .. NAME_RAWGET .. "(" .. GMN_MT .. ", " .. DS("__newindex") .. ") ~= nil)")
-    L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C6 .. " and 0 or " .. obf_num(GP[15]) .. ")")
-
-    -- C7: _G.pcall == upvalue pcall
-    L("        local " .. GMN_GP .. " = " .. NAME_GENV .. " and " .. NAME_GENV
-        .. "[" .. DS("pcall") .. "]")
-    L("        local " .. GMN_C7 .. " = (" .. GMN_GP .. " == nil or " .. GMN_GP
-        .. " == " .. NAME_PCALL .. " or " .. NAME_TYPE .. "(" .. GMN_GP
-        .. ") == " .. DS("function") .. ")")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C7 .. " and 0 or " .. obf_num(GP[16]) .. ")")
-
-    -- C12: rawget pcall match
-    L("        local " .. GMN_C12 .. " = true")
-    L("        if " .. NAME_GENV .. " then")
-    L("            local " .. GMN_GP .. " = " .. NAME_RAWGET
-        .. "(" .. NAME_GENV .. ", " .. DS("pcall") .. ")")
-    L("            " .. GMN_C12 .. " = (" .. GMN_GP .. " == nil or " .. GMN_GP
-        .. " == " .. NAME_PCALL .. " or " .. NAME_TYPE .. "(" .. GMN_GP
-        .. ") == " .. DS("function") .. ")")
-    L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C12 .. " and 0 or " .. obf_num(GP[17]) .. ")")
-
-    -- C13: Roblox Enum completeness
-    L("        local " .. GMN_C13 .. " = true")
-    L("        if " .. NAME_GENV .. " and " .. NAME_GENV .. "[" .. DS("Enum") .. "] then")
-    L("            " .. GMN_C13 .. " = " .. NAME_GENV .. "[" .. DS("Enum") .. "]["
-        .. DS("SizeConstraint") .. "] ~= nil")
-    L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C13 .. " and 0 or " .. obf_num(GP[18]) .. ")")
-
-    -- C14: typeof(RBXScriptConnection)
-    L("        local " .. GMN_C14 .. " = true")
-    L("        if " .. NAME_TYPOF .. " ~= " .. NAME_TYPE .. " then")
-    L("            local " .. GMN_RSVC .. " = " .. NAME_GENV .. "[" .. DS("game") .. "] and "
-        .. NAME_GENV .. "[" .. DS("game") .. "][" .. DS("GetService") .. "] and "
-        .. NAME_GENV .. "[" .. DS("game") .. "][" .. DS("GetService") .. "]("
-        .. NAME_GENV .. "[" .. DS("game") .. "], " .. DS("RunService") .. ")")
-    L("            local " .. GMN_OK .. " = false local " .. GMN_CONN .. " = nil")
-    L("            if " .. GMN_RSVC .. " then")
-    L("                local hb = " .. GMN_RSVC .. "[" .. DS("Heartbeat") .. "]")
-    L("                if hb then " .. GMN_OK .. ", " .. GMN_CONN .. " = " .. NAME_PCALL
-        .. "(hb[" .. DS("Connect") .. "], hb, function()end) end")
-    L("            end")
-    L("            if " .. GMN_OK .. " and " .. GMN_CONN .. " then")
-    L("                local " .. GMN_OK .. ", " .. GMN_TYP .. " = " .. NAME_PCALL
-        .. "(" .. NAME_TYPOF .. ", " .. GMN_CONN .. ")")
-    L("                if " .. GMN_OK .. " then " .. GMN_C14 .. " = (" .. GMN_TYP
-        .. " == " .. DS("RBXScriptConnection") .. " or " .. GMN_TYP .. " == " .. DS("userdata") .. ") end")
-    L("                " .. NAME_PCALL .. "(" .. GMN_CONN .. "[" .. DS("Disconnect")
-        .. "], " .. GMN_CONN .. ")")
-    L("            end")
-    L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C14 .. " and 0 or " .. obf_num(GP[19]) .. ")")
-
-    -- C15: placeholder slot (GP[20] pre-allocated, contributes 0 to gate)
-    L("        local " .. GMN_C15 .. " = true")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + 0")
 
     -- C16: type() override detection
     L("        local " .. GMN_C16 .. " = true")
@@ -237,36 +143,313 @@ function M.emit(L, N, gate_primes)
     L("            if " .. GMN_OK .. " then " .. GMN_C16 .. " = (" .. NAME_TYPE
         .. "(" .. GMN_TOBJ .. ") == " .. DS("table") .. ") end")
     L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C16 .. " and " .. obf_num(GP[21]) .. " or 0)")
+    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C16 .. " and " .. obf_num(GP[21]) .. " or " .. obf_num(0) .. ")")
 
-    -- C17: spy-env __newindex detection via string.dump
-    L("        local " .. GMN_C17 .. " = true")
-    L("        if " .. NAME_DUMP .. " then")
-    L("            local " .. GMN_OK .. " = " .. NAME_PCALL
-        .. "(" .. NAME_DUMP .. "," .. NAME_PCALL .. ")")
-    L("            " .. GMN_C17 .. " = not " .. GMN_OK)
+    -- C_HONEYPOT: Catch-all __index proxy env-logger detection (nonexistent random globals)
+    do
+        local _hp1 = rand_ident(14)
+        local _hp2 = rand_ident(14)
+        local _hp_ok = mangle()
+        local _hp_v1 = mangle()
+        local _hp_v2 = mangle()
+        L("        local " .. _hp_ok .. " = true")
+        L("        if " .. NAME_GENV .. " then")
+        L("            local " .. _hp_v1 .. " = " .. NAME_GENV .. "[" .. DS(_hp1) .. "]")
+        L("            local " .. _hp_v2 .. " = " .. NAME_GENV .. "[" .. DS(_hp2) .. "]")
+        L("            if " .. _hp_v1 .. " ~= nil or " .. _hp_v2 .. " ~= nil then " .. _hp_ok .. " = false end")
+        L("        end")
+        L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. _hp_ok .. " and " .. obf_num(GP[26]) .. " or " .. obf_num(0) .. ")")
+    end
+
+    -- C_ENVMT: Spy metatable check on _ENV, _G, getfenv(0), getfenv(1)
+    do
+        local _emt_ok  = mangle()
+        local _emt_fn  = mangle()
+        local _emt_tbl = mangle()
+        local _emt_mt  = mangle()
+        local _emt_idx = mangle()
+        local _emt_mt2 = mangle()
+        local _emt_fe0 = mangle()
+        local _emt_fe1 = mangle()
+        local _emt_okf = mangle()
+        local _emt_g   = mangle()
+        local _k_idx   = DS("__index")
+        local _k_nidx  = DS("__newindex")
+        local _k_call  = DS("__call")
+        local _k_pairs = DS("__pairs")
+        local _t_tbl   = DS("table")
+        local _t_fn    = DS("function")
+
+        L("        local " .. _emt_ok .. " = true")
+        L("        local function " .. _emt_fn .. "(" .. _emt_tbl .. ")")
+        L("            if not " .. _emt_tbl .. " then return true end")
+        L("            local " .. _emt_mt .. " = (" .. NAME_GRMT .. " and " .. NAME_GRMT .. "(" .. _emt_tbl .. ")) or ("
+            .. NAME_GETMT .. " and " .. NAME_GETMT .. "(" .. _emt_tbl .. "))")
+        L("            if not " .. _emt_mt .. " then return true end")
+        L("            if " .. NAME_TYPE .. "(" .. _emt_mt .. ") ~= " .. _t_tbl .. " then return false end")
+        L("            if " .. NAME_RAWGET .. "(" .. _emt_mt .. "," .. _k_nidx .. ") ~= nil then return false end")
+        L("            if " .. NAME_RAWGET .. "(" .. _emt_mt .. "," .. _k_call .. ") ~= nil then return false end")
+        L("            if " .. NAME_RAWGET .. "(" .. _emt_mt .. "," .. _k_pairs .. ") ~= nil then return false end")
+        L("            local " .. _emt_idx .. " = " .. NAME_RAWGET .. "(" .. _emt_mt .. "," .. _k_idx .. ")")
+        L("            if " .. NAME_TYPE .. "(" .. _emt_idx .. ") == " .. _t_fn .. " then return false end")
+        L("            if " .. NAME_TYPE .. "(" .. _emt_idx .. ") == " .. _t_tbl .. " then")
+        L("                local " .. _emt_mt2 .. " = (" .. NAME_GRMT .. " and " .. NAME_GRMT .. "(" .. _emt_idx .. ")) or ("
+            .. NAME_GETMT .. " and " .. NAME_GETMT .. "(" .. _emt_idx .. "))")
+        L("                if " .. _emt_mt2 .. " then")
+        L("                    if " .. NAME_TYPE .. "(" .. _emt_mt2 .. ") ~= " .. _t_tbl .. " then return false end")
+        L("                    if " .. NAME_RAWGET .. "(" .. _emt_mt2 .. "," .. _k_nidx .. ") ~= nil then return false end")
+        L("                    if " .. NAME_TYPE .. "(" .. NAME_RAWGET .. "(" .. _emt_mt2 .. "," .. _k_idx .. ")) == " .. _t_fn .. " then return false end")
+        L("                end")
+        L("            end")
+        L("            return true")
+        L("        end")
+        L("        " .. _emt_ok .. " = " .. _emt_ok .. " and " .. _emt_fn .. "(" .. NAME_GENV .. ")")
+        L("        if " .. NAME_GENV .. " then")
+        L("            local " .. _emt_g .. " = " .. NAME_RAWGET .. "(" .. NAME_GENV .. "," .. DS("_G") .. ")")
+        L("            if " .. _emt_g .. " then " .. _emt_ok .. " = " .. _emt_ok .. " and " .. _emt_fn .. "(" .. _emt_g .. ") end")
+        L("        end")
+        L("        if " .. NAME_GETFNV .. " then")
+        L("            local " .. _emt_okf .. "," .. _emt_fe0 .. " = " .. NAME_PCALL .. "(" .. NAME_GETFNV .. ",0)")
+        L("            if " .. _emt_okf .. " then " .. _emt_ok .. " = " .. _emt_ok .. " and " .. _emt_fn .. "(" .. _emt_fe0 .. ") end")
+        L("            local " .. _emt_okf .. "," .. _emt_fe1 .. " = " .. NAME_PCALL .. "(" .. NAME_GETFNV .. ",1)")
+        L("            if " .. _emt_okf .. " then " .. _emt_ok .. " = " .. _emt_ok .. " and " .. _emt_fn .. "(" .. _emt_fe1 .. ") end")
+        L("        end")
+        L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. _emt_ok .. " and " .. obf_num(GP[27]) .. " or " .. obf_num(0) .. ")")
+    end
+
+    L("    end")
+end
+
+function M.emit_gate2(L, N, GP, base_g)
+    local DS      = N.DS
+    local obf_num = N.obf_num
+    local mangle  = N.mangle
+
+    local NAME_G       = N.NAME_G
+    local NAME_G2      = N.NAME_G2
+    local NAME_PCALL   = N.NAME_PCALL
+    local NAME_XPCALL  = N.NAME_XPCALL
+    local NAME_ERROR   = N.NAME_ERROR
+    local NAME_TOSTR   = N.NAME_TOSTR
+    local NAME_TONUM   = N.NAME_TONUM
+    local NAME_RAND    = N.NAME_RAND
+    local NAME_TYPE    = N.NAME_TYPE
+    local NAME_GENV    = N.NAME_GENV
+    local NAME_DUMP    = N.NAME_DUMP
+    local NAME_BYTE    = N.NAME_BYTE
+    local NAME_SUB     = N.NAME_SUB
+    local NAME_CHR2    = N.NAME_CHR2
+    local NAME_TCAT    = N.NAME_TCAT
+    local NAME_TUNP    = N.NAME_TUNP
+    local NAME_GINFO   = N.NAME_GINFO
+    local NAME_GHOOK   = N.NAME_GHOOK
+    local NAME_SETHK   = N.NAME_SETHK
+    local NAME_GLOCAL  = N.NAME_GLOCAL
+    local NAME_GUPVAL  = N.NAME_GUPVAL
+    local NAME_DINFO   = N.NAME_DINFO
+    local NAME_GRMT    = N.NAME_GRMT
+    local NAME_TYPOF   = N.NAME_TYPOF
+    local NAME_SETMT   = N.NAME_SETMT
+    local NAME_GETMT   = N.NAME_GETMT
+    local NAME_RAWGET  = N.NAME_RAWGET
+    local NAME_GETFNV  = N.NAME_GETFNV
+    local NAME_SETFNV  = N.NAME_SETFNV
+    local NAME_ISCC    = N.NAME_ISCC
+    local NAME_ISLC    = N.NAME_ISLC
+    local NAME_ISCFN   = N.NAME_ISCFN
+
+    local GMN_OK     = N.GMN_OK
+    local GMN_MT     = N.GMN_MT
+    local GMN_RSVC   = N.GMN_RSVC
+    local GMN_CONN   = N.GMN_CONN
+    local GMN_TYP    = N.GMN_TYP
+    local GMN_HOK    = N.GMN_HOK
+    local GMN_HK     = N.GMN_HK
+    local GMN_C19    = N.GMN_C19
+    local GMN_C20    = N.GMN_C20
+    local GMN_GLOK   = N.GMN_GLOK
+
+    L("    local " .. NAME_G2 .. " = " .. obf_num(0))
+    L("    do")
+
+    -- Self-calibrating C-function verifier (catches Lua spy wrappers & spoofed probes)
+    local _p_lua   = mangle()
+    local _cal_ok  = mangle()
+    local _use_isc = mangle()
+    local _use_isl = mangle()
+    local _use_di  = mangle()
+    local _use_gi  = mangle()
+    local _use_dmp = mangle()
+    local _use_sf  = mangle()
+    local _c_fn    = mangle()
+    local _t_ok    = mangle()
+    local _t_res   = mangle()
+    local _t_env   = mangle()
+    local _k_fn    = DS("function")
+    local _k_c     = DS("[C]")
+    local _k_s     = DS("s")
+    local _k_S     = DS("S")
+    local _k_what  = DS("what")
+    local _k_C_ch  = DS("C")
+    local _k_Lua   = DS("Lua")
+
+    L("        local " .. _p_lua .. " = function() end")
+    L("        local " .. _cal_ok .. " = true")
+    L("        local " .. _use_isc .. " = false")
+    L("        local " .. _use_isl .. " = false")
+    L("        local " .. _use_di  .. " = false")
+    L("        local " .. _use_gi  .. " = false")
+    L("        local " .. _use_dmp .. " = false")
+    L("        local " .. _use_sf  .. " = false")
+
+    L("        if " .. NAME_ISCC .. " ~= nil then")
+    L("            if " .. NAME_TYPE .. "(" .. NAME_ISCC .. ") ~= " .. _k_fn .. " then " .. _cal_ok .. " = false")
+    L("            else local " .. _t_ok .. "," .. _t_res .. " = " .. NAME_PCALL .. "(" .. NAME_ISCC .. "," .. _p_lua .. ") if not " .. _t_ok .. " or " .. _t_res .. " ~= false then " .. _cal_ok .. " = false else " .. _use_isc .. " = true end end")
     L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C17 .. " and " .. obf_num(GP[22]) .. " or 0)")
 
-    -- C18: fenv metatable check
-    L("        local " .. GMN_C18 .. " = true")
-    L("        do")
-    L("            local " .. GMN_FENV1 .. " = " .. NAME_GETFNV
-        .. " and " .. NAME_GETFNV .. "(1)")
-    L("            if " .. GMN_FENV1 .. " then")
-    L("                local " .. GMN_FEMT .. " = " .. NAME_GETMT
-        .. "(" .. GMN_FENV1 .. ")")
-    L("                if " .. GMN_FEMT .. " then " .. GMN_C18 .. " = ("
-        .. NAME_RAWGET .. "(" .. GMN_FEMT .. "," .. DS("__newindex") .. ") == nil) end")
+    L("        if " .. NAME_ISLC .. " ~= nil then")
+    L("            if " .. NAME_TYPE .. "(" .. NAME_ISLC .. ") ~= " .. _k_fn .. " then " .. _cal_ok .. " = false")
+    L("            else local " .. _t_ok .. "," .. _t_res .. " = " .. NAME_PCALL .. "(" .. NAME_ISLC .. "," .. _p_lua .. ") if not " .. _t_ok .. " or " .. _t_res .. " ~= true then " .. _cal_ok .. " = false else " .. _use_isl .. " = true end end")
+    L("        end")
+
+    L("        if " .. NAME_DINFO .. " ~= nil then")
+    L("            local " .. _t_ok .. "," .. _t_res .. " = " .. NAME_PCALL .. "(" .. NAME_DINFO .. "," .. _p_lua .. "," .. _k_s .. ")")
+    L("            if " .. _t_ok .. " then if " .. _t_res .. " == " .. _k_c .. " then " .. _cal_ok .. " = false else " .. _use_di .. " = true end end")
+    L("        end")
+
+    L("        if " .. NAME_GINFO .. " ~= nil then")
+    L("            local " .. _t_ok .. "," .. _t_res .. " = " .. NAME_PCALL .. "(" .. NAME_GINFO .. "," .. _p_lua .. "," .. _k_S .. ")")
+    L("            if " .. _t_ok .. " and " .. _t_res .. " then if " .. _t_res .. "[" .. _k_what .. "] ~= " .. _k_Lua .. " then " .. _cal_ok .. " = false else " .. _use_gi .. " = true end end")
+    L("        end")
+
+    L("        if " .. NAME_DUMP .. " ~= nil then")
+    L("            if " .. NAME_PCALL .. "(" .. NAME_DUMP .. "," .. _p_lua .. ") then " .. _use_dmp .. " = true else " .. _cal_ok .. " = false end")
+    L("        end")
+
+    L("        if " .. NAME_SETFNV .. " ~= nil and " .. NAME_GETFNV .. " ~= nil then")
+    L("            local " .. _t_ok .. "," .. _t_env .. " = " .. NAME_PCALL .. "(" .. NAME_GETFNV .. ",1)")
+    L("            if " .. _t_ok .. " and " .. _t_env .. " then if " .. NAME_PCALL .. "(" .. NAME_SETFNV .. "," .. _p_lua .. "," .. _t_env .. ") then " .. _use_sf .. " = true end end")
+    L("        end")
+
+    L("        local function " .. NAME_ISCFN .. "(" .. _c_fn .. ")")
+    L("            if " .. NAME_TYPE .. "(" .. _c_fn .. ") ~= " .. _k_fn .. " then return false end")
+    L("            if " .. _use_isc .. " and not " .. NAME_ISCC .. "(" .. _c_fn .. ") then return false end")
+    L("            if " .. _use_isl .. " and " .. NAME_ISLC .. "(" .. _c_fn .. ") then return false end")
+    L("            if " .. _use_di .. " then local ok,s=" .. NAME_PCALL .. "(" .. NAME_DINFO .. "," .. _c_fn .. "," .. _k_s .. ") if ok and s~=" .. _k_c .. " then return false end end")
+    L("            if " .. _use_gi .. " then local ok,t=" .. NAME_PCALL .. "(" .. NAME_GINFO .. "," .. _c_fn .. "," .. _k_S .. ") if ok and t and t[" .. _k_what .. "]~=" .. _k_C_ch .. " then return false end end")
+    L("            if " .. _use_dmp .. " and " .. NAME_PCALL .. "(" .. NAME_DUMP .. "," .. _c_fn .. ") then return false end")
+    L("            if " .. _use_sf .. " and " .. NAME_PCALL .. "(" .. NAME_SETFNV .. "," .. _c_fn .. ",{}) then return false end")
+    L("            return true")
+    L("        end")
+
+    -- Verify core stdlib primitives + env-logger target globals
+    local _chk_ok = mangle()
+    L("        local " .. _chk_ok .. " = " .. _cal_ok)
+    local _core_fns = {
+        NAME_PCALL, NAME_XPCALL, NAME_ERROR, NAME_TOSTR, NAME_TONUM,
+        NAME_TYPE, NAME_RAND, NAME_BYTE, NAME_SUB, NAME_CHR2, NAME_TCAT,
+    }
+    for _, fn_sym in ipairs(_core_fns) do
+        L("        if " .. fn_sym .. " ~= nil and not " .. NAME_ISCFN .. "(" .. fn_sym .. ") then " .. _chk_ok .. " = false end")
+    end
+
+    local _env_c_names = {
+        "pcall", "xpcall", "error", "rawget", "getmetatable", "setmetatable",
+        "tostring", "tonumber", "type", "loadstring", "load", "getfenv",
+        "setfenv",
+    }
+    local _env_v = mangle()
+    L("        if " .. NAME_GENV .. " then")
+    for _, gn in ipairs(_env_c_names) do
+        L("            do local " .. _env_v .. " = " .. NAME_GENV .. "[" .. DS(gn) .. "] if " .. _env_v .. " ~= nil and not " .. NAME_ISCFN .. "(" .. _env_v .. ") then " .. _chk_ok .. " = false end end")
+    end
+    for _, gn in ipairs({"print", "warn", "writefile", "request", "http_request"}) do
+        L("            do local " .. _env_v .. " = " .. NAME_GENV .. "[" .. DS(gn) .. "] if " .. _env_v .. " ~= nil and " .. NAME_TYPE .. "(" .. _env_v .. ") ~= " .. _k_fn .. " then " .. _chk_ok .. " = false end end")
+    end
+    L("        end")
+    L("        " .. NAME_G2 .. " = " .. NAME_G2 .. " + (" .. _chk_ok .. " and " .. obf_num(GP[28]) .. " or " .. obf_num(0) .. ")")
+
+    -- Strict Roblox identity checks (catches fake game / Enum / workspace / RunService Lua tables)
+    local _rbx_pass = mangle()
+    local _gobj     = mangle()
+    local _eobj     = mangle()
+    local _wobj     = mangle()
+    local _is_dm    = mangle()
+    local _t_ud     = DS("userdata")
+    local _t_inst   = DS("Instance")
+    local _t_enums  = DS("Enums")
+
+    L("        local " .. _rbx_pass .. " = true")
+    L("        if " .. NAME_GENV .. " then")
+    L("            local " .. _gobj .. " = " .. NAME_GENV .. "[" .. DS("game") .. "]")
+    L("            if " .. _gobj .. " ~= nil then")
+    L("                local " .. _is_dm .. " = false")
+    L("                if " .. NAME_TYPOF .. " ~= " .. NAME_TYPE .. " then " .. _is_dm .. " = true")
+    L("                elseif " .. NAME_TYPE .. "(" .. _gobj .. "[" .. DS("IsA") .. "]) == " .. _k_fn .. " then")
+    L("                    local ok,res = " .. NAME_PCALL .. "(" .. _gobj .. "[" .. DS("IsA") .. "]," .. _gobj .. "," .. DS("DataModel") .. ")")
+    L("                    if ok and res then " .. _is_dm .. " = true end")
+    L("                elseif " .. _gobj .. "[" .. DS("GetService") .. "] ~= nil or " .. _gobj .. "[" .. DS("HttpGet") .. "] ~= nil or " .. _gobj .. "[" .. DS("IsLoaded") .. "] ~= nil then")
+    L("                    " .. _is_dm .. " = true")
+    L("                end")
+    L("                if " .. _is_dm .. " then")
+    L("                    if " .. NAME_TYPE .. "(" .. _gobj .. ") ~= " .. _t_ud .. " then " .. _rbx_pass .. " = false end")
+    L("                    if " .. NAME_TYPOF .. " ~= " .. NAME_TYPE .. " and " .. NAME_TYPOF .. "(" .. _gobj .. ") ~= " .. _t_inst .. " then " .. _rbx_pass .. " = false end")
+    L("                    if " .. _gobj .. "[" .. DS("GetService") .. "] ~= nil and " .. NAME_TYPE .. "(" .. _gobj .. "[" .. DS("GetService") .. "]) ~= " .. _k_fn .. " then " .. _rbx_pass .. " = false end")
+    L("                    if " .. NAME_GRMT .. " or " .. NAME_GETMT .. " then")
+    L("                        local " .. GMN_OK .. "," .. GMN_MT)
+    L("                        if " .. NAME_GRMT .. " then " .. GMN_OK .. "," .. GMN_MT .. " = " .. NAME_PCALL .. "(" .. NAME_GRMT .. "," .. _gobj .. ") else " .. GMN_OK .. "," .. GMN_MT .. " = " .. NAME_PCALL .. "(" .. NAME_GETMT .. "," .. _gobj .. ") end")
+    L("                        if " .. GMN_OK .. " and " .. GMN_MT .. " ~= nil then")
+    L("                            if " .. NAME_TYPE .. "(" .. GMN_MT .. ") == " .. DS("table") .. " then")
+    L("                                local _im = " .. NAME_RAWGET .. "(" .. GMN_MT .. "," .. DS("__index") .. ")")
+    L("                                local _nm = " .. NAME_RAWGET .. "(" .. GMN_MT .. "," .. DS("__newindex") .. ")")
+    L("                                local _cm = " .. NAME_RAWGET .. "(" .. GMN_MT .. "," .. DS("__namecall") .. ")")
+    L("                                if _cm == nil and _im == nil and _nm == nil then " .. _rbx_pass .. " = false end")
+    L("                                if _im ~= nil and " .. NAME_TYPE .. "(_im) == " .. _k_fn .. " and not " .. NAME_ISCFN .. "(_im) then " .. _rbx_pass .. " = false end")
+    L("                                if _cm ~= nil and " .. NAME_TYPE .. "(_cm) == " .. _k_fn .. " and not " .. NAME_ISCFN .. "(_cm) then " .. _rbx_pass .. " = false end")
+    L("                            elseif not (" .. NAME_GRMT .. " == nil and " .. NAME_TYPE .. "(" .. GMN_MT .. ") == " .. DS("string") .. ") then")
+    L("                                " .. _rbx_pass .. " = false")
+    L("                            end")
+    L("                        end")
+    L("                    end")
+    L("                end")
+    L("            end")
+
+    L("            local " .. _eobj .. " = " .. NAME_GENV .. "[" .. DS("Enum") .. "]")
+    L("            if " .. _eobj .. " ~= nil then")
+    L("                if " .. NAME_TYPOF .. " ~= " .. NAME_TYPE .. " then")
+    L("                    if " .. NAME_TYPE .. "(" .. _eobj .. ") ~= " .. _t_ud .. " or " .. NAME_TYPOF .. "(" .. _eobj .. ") ~= " .. _t_enums .. " then " .. _rbx_pass .. " = false end")
+    L("                elseif " .. _eobj .. "[" .. DS("SizeConstraint") .. "] ~= nil or " .. _eobj .. "[" .. DS("KeyCode") .. "] ~= nil then")
+    L("                    if " .. NAME_TYPE .. "(" .. _eobj .. ") ~= " .. _t_ud .. " then " .. _rbx_pass .. " = false end")
+    L("                end")
+    L("                if " .. _eobj .. "[" .. DS("SizeConstraint") .. "] == nil then " .. _rbx_pass .. " = false end")
+    L("            end")
+
+    L("            local " .. _wobj .. " = " .. NAME_GENV .. "[" .. DS("workspace") .. "]")
+    L("            if " .. _wobj .. " ~= nil and " .. NAME_TYPOF .. " ~= " .. NAME_TYPE .. " then")
+    L("                if " .. NAME_TYPE .. "(" .. _wobj .. ") ~= " .. _t_ud .. " or " .. NAME_TYPOF .. "(" .. _wobj .. ") ~= " .. _t_inst .. " then " .. _rbx_pass .. " = false end")
+    L("            end")
+
+    L("            if " .. NAME_TYPOF .. " ~= " .. NAME_TYPE .. " and " .. _gobj .. " ~= nil and " .. NAME_TYPE .. "(" .. _gobj .. "[" .. DS("GetService") .. "]) == " .. _k_fn .. " then")
+    L("                local " .. GMN_OK .. "," .. GMN_RSVC .. " = " .. NAME_PCALL .. "(" .. _gobj .. "[" .. DS("GetService") .. "]," .. _gobj .. "," .. DS("RunService") .. ")")
+    L("                if " .. GMN_OK .. " and " .. GMN_RSVC .. " then")
+    L("                    if " .. NAME_TYPE .. "(" .. GMN_RSVC .. ") ~= " .. _t_ud .. " then " .. _rbx_pass .. " = false end")
+    L("                    local hb = " .. GMN_RSVC .. "[" .. DS("Heartbeat") .. "]")
+    L("                    if hb then")
+    L("                        if " .. NAME_TYPE .. "(hb) ~= " .. _t_ud .. " then " .. _rbx_pass .. " = false end")
+    L("                        local c_ok," .. GMN_CONN .. " = " .. NAME_PCALL .. "(hb[" .. DS("Connect") .. "],hb,function()end)")
+    L("                        if c_ok and " .. GMN_CONN .. " then")
+    L("                            if " .. NAME_TYPE .. "(" .. GMN_CONN .. ") ~= " .. _t_ud .. " then " .. _rbx_pass .. " = false end")
+    L("                            local t_ok," .. GMN_TYP .. " = " .. NAME_PCALL .. "(" .. NAME_TYPOF .. "," .. GMN_CONN .. ")")
+    L("                            if t_ok and " .. GMN_TYP .. " ~= " .. DS("RBXScriptConnection") .. " and " .. GMN_TYP .. " ~= " .. _t_ud .. " then " .. _rbx_pass .. " = false end")
+    L("                            " .. NAME_PCALL .. "(" .. GMN_CONN .. "[" .. DS("Disconnect") .. "]," .. GMN_CONN .. ")")
+    L("                        end")
+    L("                    end")
+    L("                end")
     L("            end")
     L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C18 .. " and 0 or " .. obf_num(GP[23]) .. ")")
+    L("        " .. NAME_G2 .. " = " .. NAME_G2 .. " + (" .. _rbx_pass .. " and " .. obf_num(GP[29]) .. " or " .. obf_num(0) .. ")")
 
-    -- C19: debug hook interface not hijacked.
-    -- Install a sentinel via sethook, then gethook() must return exactly that sentinel.
-    -- If an attacker has wrapped sethook/gethook (to spy on locals/upvalues), the
-    -- returned fn won't match → g += GP[24] → key mixing corrupts both keys.
-    -- Guard: on Roblox / executors debug.sethook is absent → skip → C19 stays true.
+    -- C19: debug hook interface sentinel
     L("        local " .. GMN_C19 .. " = true")
     L("        if " .. NAME_SETHK .. " and " .. NAME_GHOOK .. " then")
     L("            local " .. GMN_HOK .. " = function() end")
@@ -275,26 +458,16 @@ function M.emit(L, N, gate_primes)
     L("            " .. NAME_SETHK .. "()")
     L("            " .. GMN_C19 .. " = (" .. GMN_HK .. " == " .. GMN_HOK .. ")")
     L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C19 .. " and 0 or " .. obf_num(GP[24]) .. ")")
+    L("        " .. NAME_G2 .. " = " .. NAME_G2 .. " + (" .. GMN_C19 .. " and " .. obf_num(GP[30]) .. " or " .. obf_num(0) .. ")")
 
-    -- C20: debug.getlocal / debug.getupvalue not replaced with Lua wrappers.
-    -- On clean Lua 5.4 both are C functions → string.dump fails on them.
-    -- An attacker wrapping either with a Lua spy function makes it dumpable.
-    -- Guard: string.dump absent (most executors) → NAME_DUMP nil → check skipped.
+    -- C20: debug.getlocal / debug.getupvalue not Lua-wrapped
     L("        local " .. GMN_C20 .. " = true")
-    L("        if " .. NAME_DUMP .. " then")
-    L("            if " .. NAME_GLOCAL .. " then")
-    L("                do local " .. GMN_GLOK .. " = " .. NAME_PCALL
-        .. "(" .. NAME_DUMP .. "," .. NAME_GLOCAL .. ")")
-    L("                " .. GMN_C20 .. " = " .. GMN_C20 .. " and not " .. GMN_GLOK .. " end")
-    L("            end")
-    L("            if " .. NAME_GUPVAL .. " then")
-    L("                do local " .. GMN_GLOK .. " = " .. NAME_PCALL
-        .. "(" .. NAME_DUMP .. "," .. NAME_GUPVAL .. ")")
-    L("                " .. GMN_C20 .. " = " .. GMN_C20 .. " and not " .. GMN_GLOK .. " end")
-    L("            end")
-    L("        end")
-    L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. GMN_C20 .. " and 0 or " .. obf_num(GP[25]) .. ")")
+    L("        if " .. NAME_GLOCAL .. " and not " .. NAME_ISCFN .. "(" .. NAME_GLOCAL .. ") then " .. GMN_C20 .. " = false end")
+    L("        if " .. NAME_GUPVAL .. " and not " .. NAME_ISCFN .. "(" .. NAME_GUPVAL .. ") then " .. GMN_C20 .. " = false end")
+    L("        " .. NAME_G2 .. " = " .. NAME_G2 .. " + (" .. GMN_C20 .. " and " .. obf_num(GP[31]) .. " or " .. obf_num(0) .. ")")
+
+    -- Cross-gate lock: Gate 1 must equal BASE_G
+    L("        " .. NAME_G2 .. " = " .. NAME_G2 .. " + ((" .. NAME_G .. " == " .. obf_num(base_g) .. ") and " .. obf_num(GP[32]) .. " or " .. obf_num(0) .. ")")
 
     L("    end")
 end

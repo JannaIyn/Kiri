@@ -93,7 +93,7 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
                     __lout__[__li__] = __CHAR__[__lr__]
                 end
             end
-            local __lresult__ = (__tc__ and __tc__(__lout__)) or __btc__(__lout__, 1, __ln__)
+            local __lresult__ = __btc__(__lout__, 1, __ln__)
             if c.__fld_n__ then
                 local __lnum__ = tonumber(__lresult__)
                 __kcache__[c] = __lnum__
@@ -227,7 +227,7 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
                 __lparts__[__li__] = __stk__[__sp__]; __stk__[__sp__] = nil; __sp__ = __sp__ - 1
             end
             for __li__ = 1, __ln__ do __lparts__[__li__] = tostring(__lparts__[__li__]) end
-            __sp__ = __sp__ + 1; __stk__[__sp__] = (__tc__ and __tc__(__lparts__)) or __btc__(__lparts__, 1, __ln__)
+            __sp__ = __sp__ + 1; __stk__[__sp__] = __btc__(__lparts__, 1, __ln__)
         end
         __dpt__[24] = function(__ins_v__)
             __stk__[__sp__] = not __stk__[__sp__]
