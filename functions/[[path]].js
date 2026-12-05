@@ -2,9 +2,13 @@ export async function onRequest(context) {
   const { request, env } = context;
   const url = new URL(request.url);
 
-  // Serve static CSS/JS/SVG assets directly from Cloudflare Pages CDN
+  // Serve static CSS/JS/SVG assets from Cloudflare Pages CDN if available,
+  // otherwise fall back to proxying them from Railway
   if (url.pathname.startsWith("/assets/")) {
-    return context.next();
+    const staticRes = await context.next();
+    if (staticRes.status !== 404) {
+      return staticRes;
+    }
   }
 
   const railwayOrigin = (env.RAILWAY_URL || "").replace(/\/+$/, "");
