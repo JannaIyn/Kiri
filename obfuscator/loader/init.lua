@@ -139,7 +139,7 @@ function M.build(params)
         function() L("    local " .. N.NAME_STR    .. " = string") end,
         function() L("    local " .. N.NAME_DBG    .. " = debug") end,
         function() L("    local " .. N.NAME_TBL    .. " = table") end,
-        function() L("    local " .. N.NAME_GENV   .. " = _ENV or (getfenv and getfenv(0)) or _G") end,
+        function() L("    local " .. N.NAME_GENV   .. " = _ENV or (getfenv and (getfenv(1) or getfenv(0))) or _G") end,
         function() L("    local " .. N.NAME_DUMP   .. " = " .. N.NAME_STR  .. " and " .. N.NAME_STR  .. "[" .. DS("dump")    .. "]") end,
         function() L("    local " .. N.NAME_BYTE   .. " = " .. N.NAME_STR  .. " and " .. N.NAME_STR  .. "[" .. DS("byte")    .. "]") end,
         function() L("    local " .. N.NAME_SUB    .. " = " .. N.NAME_STR  .. " and " .. N.NAME_STR  .. "[" .. DS("sub")     .. "]") end,
@@ -168,9 +168,9 @@ function M.build(params)
     local N_REG = #_regulars
     for ci = 1, N_CHUNKS do chunks[ci].reg_slot = math.random(1, N_REG) end
 
-    local _junk_count = (level >= 3) and math.random(14, 22)
-                     or (level >= 2) and math.random(8, 14)
-                     or math.random(2, 5)
+    local _junk_count = (level >= 3) and math.random(5, 8)
+                     or (level >= 2) and math.random(3, 5)
+                     or math.random(2, 3)
     local _junk_names = {}
     for _ = 1, _junk_count do _junk_names[#_junk_names+1] = mangle() end
 
@@ -252,7 +252,7 @@ function M.build(params)
     at_mod.emit_gate1(L, N, _gate_primes)
 
     do
-        local _n_dead = math.random(2, 4)
+        local _n_dead = math.random(1, 2)
         for _ = 1, _n_dead do emit_dead_block("    ") end
     end
 
@@ -433,7 +433,7 @@ function M.build(params)
         .. "(" .. N.NAME_DECODED .. ", " .. N.NAME_TAGS
         .. ", " .. N.NAME_MK .. ", " .. N.NAME_OPX .. ")")
     L(vm_src)
-    L("    local " .. N.NAME_ENV .. " = _ENV or (getfenv and getfenv(0)) or _G")
+    L("    local " .. N.NAME_ENV .. " = _ENV or (getfenv and (getfenv(1) or getfenv(0))) or _G")
     L("    local " .. N.NAME_ENV_PROXY .. " = setmetatable({},{[" .. DS("__index") .. "]=" .. N.NAME_ENV .. "})")
     L("    if " .. N.NAME_RAWGET .. " then")
     for _, fname in ipairs({

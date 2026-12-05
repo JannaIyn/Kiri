@@ -118,6 +118,8 @@ local function is_wrappable(t)
 end
 
 local function inject_dead_code(ast)
+    local wrap_budget = 24
+    local dead_budget = 32
     local function decorate(block)
         if #block.stmts == 0 then return end
         for _, s in ipairs(block.stmts) do
@@ -133,18 +135,21 @@ local function inject_dead_code(ast)
                 decorate(s.body.body)
             end
         end
+        if #block.stmts < 2 then return end
         local wraps = 0
         for i = 1, #block.stmts do
+            if wrap_budget <= 0 or wraps >= 2 then break end
             local s = block.stmts[i]
-            if wraps < 4 and is_wrappable(s.type) and math.random(100) <= 35 then
+            if is_wrappable(s.type) and math.random(100) <= 20 then
                 block.stmts[i] = IF({ make_opaque_true() }, { BLOCK({ s }) }, make_dead_body())
                 wraps = wraps + 1
+                wrap_budget = wrap_budget - 1
             end
         end
-        local n_dead = (#block.stmts >= 4) and 2 or 1
-        for _ = 1, n_dead do
+        if dead_budget > 0 then
             local pos = math.random(1, #block.stmts)
             table.insert(block.stmts, pos, make_dead_stmt())
+            dead_budget = dead_budget - 1
         end
     end
     decorate(ast)

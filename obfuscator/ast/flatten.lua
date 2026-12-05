@@ -91,8 +91,8 @@ local function build_flattened_stmts(slice, hoist_outer)
         }
     end
 
-    -- Inject 1-2 unreachable decoy states to defeat linear CFG recovery
-    local n_decoy = math.random(1, 2)
+    -- Inject 1 unreachable decoy state to defeat linear CFG recovery
+    local n_decoy = 1
     for _ = 1, n_decoy do
         local decoy_id  = next_state_id()
         local decoy_nxt = state_ids[math.random(1, n)]
@@ -139,6 +139,7 @@ end
 
 local function flatten_blocks(ast)
     local rw_block
+    local flat_budget = 20
 
     rw_block = function(block)
         for _, s in ipairs(block.stmts) do
@@ -155,15 +156,16 @@ local function flatten_blocks(ast)
             end
         end
 
+        if flat_budget <= 0 then return end
         local stmts = block.stmts
         local total = #stmts
-        if total < 3 then return end
+        if total < 4 then return end
 
         local new_stmts = {}
         local idx = 1
         while idx <= total do
             local t = stmts[idx].type
-            if is_step_stmt(t) then
+            if flat_budget > 0 and is_step_stmt(t) then
                 local run_end = idx
                 while run_end + 1 <= total and is_step_stmt(stmts[run_end + 1].type) do
                     run_end = run_end + 1
@@ -172,22 +174,27 @@ local function flatten_blocks(ast)
                     run_end = total
                 end
                 local run_len = run_end - idx + 1
-                if run_len >= 3 then
+                if run_len >= 4 then
                     local cur = idx
                     while cur <= run_end do
                         local rem = run_end - cur + 1
+                        if flat_budget <= 0 or rem < 4 then
+                            for k = cur, run_end do new_stmts[#new_stmts + 1] = stmts[k] end
+                            break
+                        end
                         local chunk_end
-                        if rem <= 14 then
+                        if rem <= 18 then
                             chunk_end = run_end
-                        elseif rem <= 17 then
-                            chunk_end = cur + 11
+                        elseif rem <= 22 then
+                            chunk_end = cur + 14
                         else
-                            chunk_end = cur + 13
+                            chunk_end = cur + 17
                         end
                         local slice = {}
                         for k = cur, chunk_end do slice[#slice + 1] = stmts[k] end
                         local built = build_flattened_stmts(slice, chunk_end < total)
                         if built then
+                            flat_budget = flat_budget - 1
                             for _, bs in ipairs(built) do new_stmts[#new_stmts + 1] = bs end
                         else
                             for k = cur, chunk_end do new_stmts[#new_stmts + 1] = stmts[k] end

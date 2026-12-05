@@ -82,7 +82,7 @@ local function inject_junk_proto(p, density)
 end
 
 function M.inject_junk(proto, level)
-    local density = (level >= 3) and 3 or (level >= 2) and 4 or 5
+    local density = (level >= 3) and 7 or (level >= 2) and 9 or 12
     inject_junk_proto(proto, density)
 end
 
@@ -222,10 +222,8 @@ local DEAD_INSTR_VARIANTS = {
 
 local function make_dead_instrs()
     local dead = {}
-    for _ = 1, math.random(1, 2) do
-        for _, ins in ipairs(DEAD_INSTR_VARIANTS[math.random(#DEAD_INSTR_VARIANTS)]()) do
-            dead[#dead + 1] = ins
-        end
+    for _, ins in ipairs(DEAD_INSTR_VARIANTS[math.random(#DEAD_INSTR_VARIANTS)]()) do
+        dead[#dead + 1] = ins
     end
     return dead
 end
@@ -298,8 +296,9 @@ local function inject_opaque_proto(p, density)
     local n    = #orig
 
     local insertions = {}
+    local eff_density = (#orig > 250) and math.max(density, math.floor(#orig / 24)) or density
     for i = 2, n do
-        if math.random(density) == 1 then
+        if math.random(eff_density) == 1 then
             local pred  = make_opaque_pred(p.k)
             local dead  = make_dead_instrs()
             local block = {}
@@ -349,7 +348,7 @@ local function inject_opaque_proto(p, density)
 end
 
 function M.inject_opaque_predicates(proto, level)
-    local density = (level >= 3) and 4 or (level >= 2) and 5 or 8
+    local density = (level >= 3) and 10 or (level >= 2) and 14 or 20
     inject_opaque_proto(proto, density)
 end
 

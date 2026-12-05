@@ -52,9 +52,9 @@ local function fracture_exprs(ast)
                 e.type = 'binop'; e.op = '-'
                 e.a    = minuend; e.b  = subtrahend
             end
-        elseif t == 'num' and math.random(2) == 1
+        elseif t == 'num' and math.random(5) == 1
                 and type(e.value) == 'number' and e.value == e.value
-                and math.abs(e.value) <= 10000000 and math.floor(e.value) == e.value then
+                and math.abs(e.value) >= 2 and math.abs(e.value) <= 10000000 and math.floor(e.value) == e.value then
             local v    = e.value
             local P    = math.random(3, 97)
             local mode = math.random(3)

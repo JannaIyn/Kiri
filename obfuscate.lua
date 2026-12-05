@@ -50,7 +50,7 @@ for _ = 1, 64 do math.random() end
 
 -- Opcode remapping (always on — fundamental to VM security)
 local N_OPS       = #vm_mod.OP_NAMES
-local N_DECOYS    = 14
+local N_DECOYS    = 8
 local opc_pool    = {}
 local decoy_opcs  = {}
 do
