@@ -77,12 +77,24 @@ _DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
 _DISCORD_REDIRECT_URI  = os.environ.get("DISCORD_REDIRECT_URI", "")
 _OAUTH_CONFIGURED      = bool(_DISCORD_CLIENT_ID and _DISCORD_CLIENT_SECRET and _DISCORD_REDIRECT_URI)
 
+def _client_ip(request: Optional[Request]) -> str:
+    if not request:
+        return "unknown"
+    cf_ip = request.headers.get("cf-connecting-ip", "").strip()
+    if cf_ip:
+        return cf_ip
+    xff = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    if xff:
+        return xff
+    return request.client.host if request.client else "unknown"
+
+
 class _SecurityMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
 
         # IP-based bad-auth block (checked before any route processing)
-        ip = request.client.host if request.client else "unknown"
+        ip = _client_ip(request)
         if _check_bad_auth(ip):
             return Response(
                 '{"detail":"Too many failed requests. Try again later."}',
@@ -298,7 +310,7 @@ def _get_session_uid(request: Request):
 
 
 def _require_auth(x_api_key: Optional[str], request: Request = None) -> int:
-    ip = (request.client.host if request and request.client else "unknown")
+    ip = _client_ip(request)
     # Session cookie (website Discord login)
     if request:
         uid, _ = _get_session_uid(request)
