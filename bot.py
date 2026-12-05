@@ -93,7 +93,11 @@ LEVEL_NAMES    = {1: "Basic", 3: "Ultra"}
 UPLOADS_DIR    = "uploads"
 OBFUSCATED_DIR = "obfuscated"
 
-LUA_BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "lua5.4")
+LUA_BIN = (
+    shutil.which("lua5.4") or
+    shutil.which("lua") or
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "lua5.4")
+)
 
 # Ensure the bundled lua5.4 binary is executable (survives zip round-trips)
 import stat as _stat_lua
@@ -1289,7 +1293,7 @@ def _subprocess_limits() -> None:
 
 
 def _run_once(in_path: str, out_path: str, level_num: int, disabled_layers: str = "") -> tuple[bool, str]:
-    safe_env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": "/tmp"}
+    safe_env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin:/usr/local/bin"), "HOME": "/tmp"}
     cmd = [LUA_BIN, "obfuscate.lua", in_path, str(level_num)]
     if disabled_layers:
         cmd.append(disabled_layers)
@@ -1341,7 +1345,7 @@ _DARKLUA_CFG_MAP = {
 
 def run_darklua(in_path: str, out_path: str, mode: str = "minify") -> tuple[bool, str]:
     """Run darklua on in_path → out_path. mode: minify | rename | clean | shrink | full."""
-    safe_env = {"PATH": "/usr/bin:/bin:/usr/local/bin", "HOME": "/tmp"}
+    safe_env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin:/usr/local/bin"), "HOME": "/tmp"}
     cfg = _DARKLUA_CFG_MAP.get(mode)
     if cfg:
         cmd = [DARKLUA_BIN, "process", "--config", cfg, in_path, out_path]
@@ -1967,17 +1971,12 @@ def _update_incident_in_db(incident_id: int, status: str | None = None, body: st
 # ──────────────────────────────────────────────────────────────────────────────
 @bot.event
 async def on_ready():
-    bot.add_dynamic_items(
-        _PermDeleteButton,
-        _ErrResolveButton, _ErrNoWorkButton, _ErrReobfButton,
-        _MalSafeButton, _MalBanButton,
-        _DarkluaObfButton,
-    )
     _db_init()
     await _refresh_runtime_state()
     try:
         synced = await bot.tree.sync()
-        print(f"[SLASH] Synced {len(synced)} slash commands")
+        names = ", ".join(sorted(c.name for c in synced))
+        print(f"[SLASH] Synced {len(synced)} slash commands: {names}")
     except Exception as ex:
         print(f"[SLASH] Sync failed: {ex!r}")
     if _maintenance_mode:
@@ -2099,14 +2098,24 @@ from commands.obfuscate import ObfuscateCog
 from commands.incidents import IncidentsCog, _incident_group
 from commands.presets   import PresetsCog, _preset_group
 
-bot.add_cog(GeneralCog(bot))
-bot.add_cog(AdminCog(bot))
-bot.add_cog(ObfuscateCog(bot))
-bot.add_cog(IncidentsCog(bot))
-bot.add_cog(PresetsCog(bot))
 
-bot.tree.add_command(_incident_group)
-bot.tree.add_command(_preset_group)
+async def _setup_hook() -> None:
+    bot.add_dynamic_items(
+        _PermDeleteButton,
+        _ErrResolveButton, _ErrNoWorkButton, _ErrReobfButton,
+        _MalSafeButton, _MalBanButton,
+        _DarkluaObfButton,
+    )
+    await bot.add_cog(GeneralCog(bot))
+    await bot.add_cog(AdminCog(bot))
+    await bot.add_cog(ObfuscateCog(bot))
+    await bot.add_cog(IncidentsCog(bot))
+    await bot.add_cog(PresetsCog(bot))
+    bot.tree.add_command(_incident_group)
+    bot.tree.add_command(_preset_group)
+
+
+bot.setup_hook = _setup_hook
 
 # ──────────────────────────────────────────────────────────────────────────────
 # API SERVER — FastAPI + uvicorn (REST endpoints and Discord OAuth)

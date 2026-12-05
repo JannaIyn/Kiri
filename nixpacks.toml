@@ -1,2 +1,4 @@
+providers = ["python"]
+
 [phases.setup]
 nixPkgs = ["lua5_4", "python311"]

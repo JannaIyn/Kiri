@@ -1,0 +1,5 @@
+{
+  "name": "Kiri — Professional Lua Protection",
+  "description": "19-layer Lua obfuscation with a custom VM, anti-tamper gate, and per-build opcode permutation.",
+  "requestFramePermissions": []
+}
