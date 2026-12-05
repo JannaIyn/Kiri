@@ -161,6 +161,18 @@ function M.emit_gate1(L, N, GP)
         L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. _hp_ok .. " and " .. obf_num(GP[26]) .. " or " .. obf_num(0) .. ")")
     end
 
+    -- C_LOGGER_TRAP: Catch known env-logger globals & logging tables
+    do
+        local _lg_ok = mangle()
+        L("        local " .. _lg_ok .. " = true")
+        L("        if " .. NAME_GENV .. " then")
+        L("            for _, k in ipairs({" .. DS("kolenvlogger") .. ", " .. DS("envlogger") .. ", " .. DS("__ENV_LOGS") .. ", " .. DS("logger") .. "}) do")
+        L("                if " .. NAME_RAWGET .. "(" .. NAME_GENV .. ", k) ~= nil then " .. _lg_ok .. " = false end")
+        L("            end")
+        L("        end")
+        L("        " .. NAME_G .. " = " .. NAME_G .. " + (" .. _lg_ok .. " and " .. obf_num(GP[25]) .. " or " .. obf_num(0) .. ")")
+    end
+
     -- C_ENVMT: Spy metatable check on _ENV, _G, getfenv(0), getfenv(1)
     do
         local _emt_ok  = mangle()

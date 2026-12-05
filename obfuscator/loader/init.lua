@@ -35,7 +35,7 @@ function M.build(params)
     local _gate_primes = {}
     for _ = 1, 32 do _gate_primes[#_gate_primes + 1] = N.nextP_value() end
     local _BASE_G  = _gate_primes[1] + _gate_primes[2] + _gate_primes[3]
-                  + _gate_primes[21] + _gate_primes[26] + _gate_primes[27]
+                  + _gate_primes[21] + _gate_primes[25] + _gate_primes[26] + _gate_primes[27]
     local _BASE_G2 = _gate_primes[28] + _gate_primes[29] + _gate_primes[30]
                   + _gate_primes[31] + _gate_primes[32]
 
@@ -437,7 +437,7 @@ function M.build(params)
 
     local raw = table.concat(out_lines, "\n")
     local minified = minifier_mod.minify(raw)
-    local wm  = "-- Protected by Namaiki 2.0.0 beta"
+    local wm  = "-- Protected by Kiri 1.0.0 Beta"
     return wm .. "\n\n" .. minified .. "\n"
 end
 

@@ -1,8 +1,8 @@
 --[[
-  Namaiki Obfuscator — Executor Debug Script
-  ==========================================
+  Kiri Obfuscator — Executor Debug Script
+  =======================================
   Paste this DIRECTLY into your executor (do NOT obfuscate it first).
-  It replicates every anti-tamper check (C1-C18) and VM compatibility
+  It replicates every anti-tamper check (C1-C20) and VM compatibility
   probe used by the obfuscator so you can see exactly which one is
   causing the output to silently fail.
 
@@ -22,7 +22,7 @@ local function report(tag, label, passed, note)
 end
 
 print("\n============================================================")
-print(" Namaiki Obfuscator — Executor Compatibility Debug Report")
+print(" Kiri Obfuscator — Executor Compatibility Debug Report")
 print("============================================================\n")
 
 -- ─── SECTION 0: Environment fingerprint ────────────────────────────────────
@@ -392,7 +392,7 @@ end
 
 -- string.byte / string.char round-trip
 do
-    local s = "Namaiki"
+    local s = "Kiri"
     local b = {string.byte(s, 1, #s)}
     local u = (table and table.unpack) or unpack
     local s2 = string.char(u(b))
