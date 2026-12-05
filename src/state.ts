@@ -42,6 +42,30 @@ export interface Incident {
   resolved_at: number | null;
 }
 
+export interface PresetRecord {
+  name: string;
+  level: 'basic' | 'ultra';
+  expiration: boolean;
+  preserve_name: boolean;
+  disabled_layers: string[];
+  layers: string;
+  created_at: string;
+}
+
+export interface KeyRecord {
+  key: string;
+  duration_days: number;
+  issued_by: number;
+  issued_at: string;
+  expires: number;
+  max_uses: number;
+  use_count: number;
+  redeemed_by: number | null;
+}
+
+export const PRESET_LIMIT_FREE = 3;
+export const PRESET_LIMIT_PREMIUM = 10;
+
 // In-memory state (replaces bot.sqlite3 per AI Studio ephemeral container model)
 export const userData = new Map<number, UserData>();
 export const whitelist = new Set<number>();
@@ -50,6 +74,8 @@ export const verifiedUsers = new Set<number>([OWNER_ID]);
 export const apiTokens = new Map<string, ApiTokenEntry>();
 export const sessions = new Map<string, SessionData>();
 export const incidents: Incident[] = [];
+export const presetsDb = new Map<number, PresetRecord[]>();
+export const keysDb = new Map<string, KeyRecord>();
 
 export const stats = {
   obfuscated: 0,
@@ -64,6 +90,24 @@ export function setMaintenanceMode(val: boolean): void {
 
 export function todayUtc(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+export function ensureUserData(uid: number): UserData {
+  let ud = userData.get(uid);
+  if (!ud) {
+    ud = {
+      uid,
+      count: 0,
+      date: todayUtc(),
+      cooldown_until: 0,
+      bonus: 0,
+      premium_until: 0,
+      gift_cooldown_until: 0,
+      verified: verifiedUsers.has(uid) ? 1 : 0,
+    };
+    userData.set(uid, ud);
+  }
+  return ud;
 }
 
 export function isPremium(uid: number): boolean {
@@ -97,20 +141,7 @@ export function onCooldown(uid: number): number {
 
 export function recordUsage(uid: number, premium: boolean): void {
   const today = todayUtc();
-  let ud = userData.get(uid);
-  if (!ud) {
-    ud = {
-      uid,
-      count: 0,
-      date: today,
-      cooldown_until: 0,
-      bonus: 0,
-      premium_until: 0,
-      gift_cooldown_until: 0,
-      verified: verifiedUsers.has(uid) ? 1 : 0,
-    };
-    userData.set(uid, ud);
-  }
+  const ud = ensureUserData(uid);
   if (ud.date !== today) {
     ud.count = 0;
     ud.date = today;
@@ -119,6 +150,58 @@ export function recordUsage(uid: number, premium: boolean): void {
   if (!premium) {
     ud.cooldown_until = Date.now() / 1000 + COOLDOWN_SECS;
   }
+}
+
+export function presetLimit(uid: number): number {
+  return isPremium(uid) ? PRESET_LIMIT_PREMIUM : PRESET_LIMIT_FREE;
+}
+
+export function listPresets(uid: number): PresetRecord[] {
+  return [...(presetsDb.get(uid) || [])];
+}
+
+export function getPreset(uid: number, name: string): PresetRecord | null {
+  const target = name.toLowerCase();
+  return (presetsDb.get(uid) || []).find((p) => p.name.toLowerCase() === target) || null;
+}
+
+export function savePresetRecord(
+  uid: number,
+  name: string,
+  level: 'basic' | 'ultra',
+  expiration: boolean,
+  preserveName: boolean,
+  disabledLayers: string[]
+): PresetRecord {
+  const list = presetsDb.get(uid) || [];
+  const target = name.toLowerCase();
+  const record: PresetRecord = {
+    name,
+    level,
+    expiration,
+    preserve_name: preserveName,
+    disabled_layers: disabledLayers,
+    layers: disabledLayers.join(','),
+    created_at: todayUtc(),
+  };
+  const idx = list.findIndex((p) => p.name.toLowerCase() === target);
+  if (idx >= 0) {
+    list[idx] = record;
+  } else {
+    list.push(record);
+  }
+  presetsDb.set(uid, list);
+  return record;
+}
+
+export function deletePresetRecord(uid: number, name: string): boolean {
+  const list = presetsDb.get(uid);
+  if (!list) return false;
+  const target = name.toLowerCase();
+  const idx = list.findIndex((p) => p.name.toLowerCase() === target);
+  if (idx < 0) return false;
+  list.splice(idx, 1);
+  return true;
 }
 
 export function createSession(uid: number, username: string, avatar: string): string {

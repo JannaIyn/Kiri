@@ -197,7 +197,7 @@ _ALLOWED_ORIGINS = os.environ.get("CORS_ORIGINS", "*").split(",")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_ALLOWED_ORIGINS,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["X-API-Key", "Content-Type", "Accept"],
     expose_headers=["X-Request-ID"],
     max_age=600,
@@ -258,6 +258,13 @@ _session_get_fn    = None   # callable(session_id) -> dict|None
 _session_delete_fn = None   # callable(session_id) -> None
 _get_bot_latency_fn = None  # callable() -> float ms
 _get_incidents_fn   = None  # callable() -> list[dict]
+_keys_db:       dict = {}
+_preset_list_fn     = None
+_preset_get_fn      = None
+_preset_count_fn    = None
+_preset_save_fn     = None
+_preset_delete_fn   = None
+_preset_limit_fn    = None
 _OWNER_ID: int  = 0
 
 BASE_DAILY_LIMIT = 5
@@ -275,12 +282,16 @@ def init(
     owner_id: int, get_maintenance, get_stats=None, inc_stats=None,
     session_create=None, session_get=None, session_delete=None,
     is_verified=None, get_bot_latency=None, get_incidents=None,
+    keys_db=None, preset_list=None, preset_get=None, preset_count=None,
+    preset_save=None, preset_delete=None, preset_limit=None,
 ) -> None:
     """Called once by bot.py after all globals are ready."""
     global _user_data, _whitelist, _blacklist, _api_tokens
     global _db_exec_fn, _obfuscate_fn, _darklua_fn, _get_maintenance, _get_stats, _inc_stats, _OWNER_ID
     global _session_create_fn, _session_get_fn, _session_delete_fn, _is_verified_fn
     global _get_bot_latency_fn, _get_incidents_fn
+    global _keys_db, _preset_list_fn, _preset_get_fn, _preset_count_fn
+    global _preset_save_fn, _preset_delete_fn, _preset_limit_fn
     _user_data      = user_data
     _whitelist      = whitelist
     _blacklist      = blacklist
@@ -298,6 +309,14 @@ def init(
     _is_verified_fn     = is_verified
     _get_bot_latency_fn = get_bot_latency
     _get_incidents_fn   = get_incidents
+    if keys_db is not None:
+        _keys_db = keys_db
+    _preset_list_fn     = preset_list
+    _preset_get_fn      = preset_get
+    _preset_count_fn    = preset_count
+    _preset_save_fn     = preset_save
+    _preset_delete_fn   = preset_delete
+    _preset_limit_fn    = preset_limit
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -992,9 +1011,11 @@ async def get_me(request: Request, x_api_key: Optional[str] = Header(default=Non
     limit   = _effective_limit(uid)
     cd      = _on_cooldown(uid)
 
+    premium_until_raw = float(_user_data.get(uid, {}).get("premium_until", 0.0) or 0.0)
     result = {
         "uid":                uid,
         "premium":            premium,
+        "premium_until":      premium_until_raw if premium_until_raw > time.time() else None,
         "daily_used":         used,
         "daily_limit":        None if limit >= 10**8 else limit,
         "cooldown_remaining": round(cd, 1),
@@ -1013,6 +1034,241 @@ async def get_me(request: Request, x_api_key: Optional[str] = Header(default=Non
     result["verified"] = bool(_is_verified_fn and _is_verified_fn(uid))
 
     return result
+
+
+# ── Presets & Key Redemption ────────────────────────────────────────────────────
+
+def _format_preset(row: dict) -> dict:
+    raw_layers = str(row.get("layers") or "")
+    disabled = [p.strip().lower() for p in raw_layers.split(",") if p.strip()]
+    return {
+        "name":            str(row.get("name", "")),
+        "level":           "ultra" if row.get("level") == "ultra" else "basic",
+        "expiration":      bool(row.get("expiration", 1)),
+        "preserve_name":   bool(row.get("preserve_name", 0)),
+        "disabled_layers": disabled,
+        "layers":          ",".join(disabled),
+        "created_at":      str(row.get("created_at") or ""),
+    }
+
+
+def _normalize_disabled_layers(raw_value) -> str:
+    if raw_value is None:
+        return ""
+    if isinstance(raw_value, list):
+        parts = [str(p).strip().lower() for p in raw_value if str(p).strip()]
+    elif isinstance(raw_value, str):
+        parts = [p.strip().lower() for p in raw_value.split(",") if p.strip()]
+    else:
+        raise HTTPException(status_code=400, detail="Invalid disabled_layers format.")
+    bad = [p for p in parts if p not in _VALID_WEB_LAYERS]
+    if bad:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unknown layer(s): {', '.join(bad)}. Valid: {', '.join(sorted(_VALID_WEB_LAYERS))}.",
+        )
+    deduped = []
+    for p in parts:
+        if p not in deduped:
+            deduped.append(p)
+    return ",".join(deduped)
+
+
+@app.get("/api/presets", tags=["Presets"])
+async def list_presets(request: Request, x_api_key: Optional[str] = Header(default=None)):
+    """List saved obfuscation presets for the authenticated account."""
+    uid = _require_auth(x_api_key, request)
+    if not _preset_list_fn or not _preset_limit_fn:
+        raise HTTPException(status_code=503, detail="Presets service is unavailable.")
+    rows = [_format_preset(r) for r in _preset_list_fn(uid)]
+    return {
+        "presets": rows,
+        "count":   len(rows),
+        "limit":   _preset_limit_fn(uid),
+        "premium": _is_premium(uid),
+    }
+
+
+@app.post("/api/presets", tags=["Presets"])
+async def save_preset(request: Request, x_api_key: Optional[str] = Header(default=None)):
+    """Create or update an obfuscation preset for the authenticated account."""
+    uid = _require_auth(x_api_key, request)
+    if not (_preset_save_fn and _preset_get_fn and _preset_count_fn and _preset_list_fn and _preset_limit_fn):
+        raise HTTPException(status_code=503, detail="Presets service is unavailable.")
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+
+    name = str(payload.get("name") or "").strip()[:32]
+    if not name:
+        raise HTTPException(status_code=400, detail="Preset name cannot be empty.")
+
+    raw_level = str(payload.get("level", "basic")).strip().lower()
+    if raw_level in ("3", "ultra"):
+        level_str = "ultra"
+    elif raw_level in ("1", "basic"):
+        level_str = "basic"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid level. Use basic (1) or ultra (3).")
+
+    premium = _is_premium(uid)
+    if level_str == "ultra" and not premium:
+        raise HTTPException(status_code=403, detail="Level 3 (Ultra) is a premium feature.")
+
+    raw_layers = payload.get("disabled_layers")
+    if raw_layers is None:
+        raw_layers = payload.get("layers")
+    layers_str = _normalize_disabled_layers(raw_layers)
+
+    existing = _preset_get_fn(uid, name)
+    limit = _preset_limit_fn(uid)
+    if not existing:
+        count = _preset_count_fn(uid)
+        if count >= limit:
+            hint = "" if premium else " Upgrade to Premium for up to 10 presets."
+            raise HTTPException(status_code=403, detail=f"Preset limit reached ({count}/{limit}).{hint}")
+
+    expiration = bool(payload["expiration"]) if "expiration" in payload else (bool(existing["expiration"]) if existing else True)
+    if "preserve_name" in payload:
+        preserve_name = bool(payload["preserve_name"])
+        if preserve_name and not premium:
+            raise HTTPException(status_code=403, detail="Preserve filename is a premium feature.")
+    else:
+        preserve_name = bool(existing["preserve_name"]) if existing else False
+
+    _preset_save_fn(uid, name, level_str, expiration, preserve_name, layers_str)
+    rows = [_format_preset(r) for r in _preset_list_fn(uid)]
+    saved = next((r for r in rows if r["name"].lower() == name.lower()), None)
+    return {
+        "ok":      True,
+        "updated": bool(existing),
+        "preset":  saved,
+        "presets": rows,
+        "count":   len(rows),
+        "limit":   limit,
+        "premium": premium,
+    }
+
+
+@app.post("/api/presets/delete", tags=["Presets"])
+async def delete_preset(request: Request, x_api_key: Optional[str] = Header(default=None)):
+    """Delete a saved preset by name for the authenticated account."""
+    uid = _require_auth(x_api_key, request)
+    if not (_preset_delete_fn and _preset_list_fn and _preset_limit_fn):
+        raise HTTPException(status_code=503, detail="Presets service is unavailable.")
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+
+    name = str(payload.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Preset name is required.")
+
+    if not _preset_delete_fn(uid, name):
+        raise HTTPException(status_code=404, detail=f"No preset named '{name}'.")
+
+    rows = [_format_preset(r) for r in _preset_list_fn(uid)]
+    return {
+        "ok":      True,
+        "deleted": name,
+        "presets": rows,
+        "count":   len(rows),
+        "limit":   _preset_limit_fn(uid),
+        "premium": _is_premium(uid),
+    }
+
+
+@app.post("/api/redeem", tags=["Account"])
+async def redeem_key(request: Request, x_api_key: Optional[str] = Header(default=None)):
+    """Redeem a premium license key for the authenticated account."""
+    uid = _require_auth(x_api_key, request)
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+
+    key = str(payload.get("key") or "").upper().strip()
+    if not key:
+        raise HTTPException(status_code=400, detail="Please enter a premium key.")
+
+    rec = _keys_db.get(key)
+    if not rec:
+        raise HTTPException(status_code=404, detail="That key does not exist.")
+    if rec.get("expires") and time.time() > rec["expires"]:
+        raise HTTPException(status_code=400, detail="That key has expired.")
+
+    max_uses  = int(rec.get("max_uses", 1) or 1)
+    use_count = int(rec.get("use_count", 0) or 0)
+
+    if max_uses == 1 and rec.get("redeemed_by") and int(rec["redeemed_by"]) == uid:
+        raise HTTPException(status_code=400, detail="You have already redeemed this key.")
+    if max_uses == 1 and rec.get("redeemed_by"):
+        raise HTTPException(status_code=400, detail="That key has already been used.")
+    if max_uses > 1 and use_count >= max_uses:
+        raise HTTPException(status_code=400, detail=f"This key has reached its maximum uses ({max_uses}).")
+
+    duration_days = int(rec.get("duration_days", 30) or 30)
+    premium_until = time.time() + duration_days * 86400
+
+    if uid not in _user_data:
+        _user_data[uid] = {
+            "uid": uid,
+            "count": 0,
+            "date": _today(),
+            "cooldown_until": 0.0,
+            "bonus": 0,
+            "premium_until": 0.0,
+            "gift_cooldown_until": 0.0,
+            "verified": 1 if (_is_verified_fn and _is_verified_fn(uid)) else 0,
+        }
+    ud = _user_data[uid]
+    ud["premium_until"]  = premium_until
+    ud["cooldown_until"] = 0.0
+
+    if _db_exec_fn:
+        _db_exec_fn(
+            "INSERT INTO user_data(uid, count, date, cooldown_until, bonus, premium_until, gift_cooldown_until, verified) "
+            "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET "
+            "premium_until=excluded.premium_until, cooldown_until=excluded.cooldown_until",
+            (
+                uid,
+                int(ud.get("count", 0)),
+                ud.get("date", _today()),
+                0.0,
+                int(ud.get("bonus", 0)),
+                float(premium_until),
+                float(ud.get("gift_cooldown_until", 0.0)),
+                int(ud.get("verified", 1 if (_is_verified_fn and _is_verified_fn(uid)) else 0)),
+            ),
+        )
+
+    rec["use_count"] = use_count + 1
+    if max_uses == 1:
+        rec["redeemed_by"] = uid
+
+    if _db_exec_fn:
+        _db_exec_fn(
+            "UPDATE keys SET use_count=?, redeemed_by=? WHERE key=?",
+            (rec["use_count"], rec.get("redeemed_by"), key),
+        )
+
+    return {
+        "ok":            True,
+        "duration_days": duration_days,
+        "premium_until": premium_until,
+        "message":       f"Premium activated for {duration_days} day{'s' if duration_days != 1 else ''}!",
+    }
 
 
 

@@ -786,6 +786,20 @@ footer {
 .layer-row-locked { color: var(--muted); cursor: default; }
 .layer-lock { display: flex; align-items: center; width: 14px; flex-shrink: 0; color: var(--muted); opacity: .6; }
 
+/* ── Presets controls ── */
+.preset-row { display: flex; gap: .5rem; align-items: center; }
+.preset-row .select, .preset-row .input { flex: 1; min-width: 0; padding: .52rem .8rem; font-size: .84rem; }
+.preset-name-input::placeholder { color: rgba(148,163,184,.5); }
+.preset-btn-danger { color: #f87171; border-color: rgba(248,113,113,0.3); }
+.preset-btn-danger:hover:not(:disabled) { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.5); color: #fca5a5; }
+.preset-btn-danger:disabled, .btn-sm:disabled { opacity: .45; cursor: not-allowed; }
+.preset-msg-ok { color: var(--green); }
+.preset-msg-err { color: #f87171; }
+html.light .preset-btn-danger { color: #dc2626; border-color: rgba(220,38,38,0.28); }
+html.light .preset-btn-danger:hover:not(:disabled) { background: rgba(220,38,38,0.08); color: #b91c1c; }
+html.light .preset-msg-ok { color: #15803d; }
+html.light .preset-msg-err { color: #dc2626; }
+
 /* ── Tool page (obfuscate.html) ── */
 .tool-layout {
   display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;

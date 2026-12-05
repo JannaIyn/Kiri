@@ -199,6 +199,69 @@
       padding: 5rem 1rem;
       font-size: 1rem;
     }
+    .acct-redeem-row {
+      display: flex;
+      gap: .6rem;
+      align-items: stretch;
+    }
+    .acct-redeem-input {
+      flex: 1;
+      min-width: 0;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+    }
+    .acct-redeem-input::placeholder {
+      text-transform: none;
+      letter-spacing: normal;
+    }
+    @media (max-width: 480px) {
+      .acct-redeem-row { flex-direction: column; }
+    }
+    .acct-preset-list {
+      display: flex;
+      flex-direction: column;
+      gap: .55rem;
+    }
+    .acct-preset-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      padding: .65rem .85rem;
+      border-radius: 10px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+    }
+    .acct-preset-name {
+      font-size: .88rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .acct-preset-meta {
+      font-size: .76rem;
+      color: var(--muted);
+      margin-top: .12rem;
+    }
+    .acct-preset-del {
+      background: transparent;
+      color: #f87171;
+      border: 1px solid rgba(248,113,113,0.3);
+      border-radius: 8px;
+      padding: .35rem .7rem;
+      font-size: .76rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background .15s, border-color .15s;
+    }
+    .acct-preset-del:hover:not(:disabled) {
+      background: rgba(248,113,113,0.1);
+      border-color: rgba(248,113,113,0.5);
+    }
+    .acct-preset-del:disabled { opacity: .45; cursor: not-allowed; }
+    html.light .acct-preset-del { color: #dc2626; border-color: rgba(220,38,38,0.28); }
+    html.light .acct-preset-del:hover:not(:disabled) { background: rgba(220,38,38,0.08); }
   </style>
 </head>
 <body>
@@ -252,6 +315,7 @@
           <span class="acct-badge" id="acct-plan-badge">—</span>
           <span class="acct-badge" id="acct-verified-badge">—</span>
         </div>
+        <div class="acct-uid" id="acct-prem-exp" style="display:none;margin-top:.45rem;font-family:inherit;"></div>
       </div>
     </div>
 
@@ -270,6 +334,22 @@
         <div class="acct-card-value" id="acct-cooldown">—</div>
         <div class="acct-card-sub" id="acct-cooldown-sub"></div>
       </div>
+    </div>
+
+    <p class="acct-section-title">Redeem Premium Key</p>
+    <div class="acct-card">
+      <div class="acct-card-label">License Key</div>
+      <p class="acct-card-sub" style="margin-top:0;margin-bottom:.85rem;">Enter a key issued by the Discord bot or an admin to activate Premium on your account.</p>
+      <form id="acct-redeem-form" class="acct-redeem-row">
+        <input id="acct-redeem-input" type="text" class="input acct-redeem-input" placeholder="XXXX-XXXX-XXXX-XXXX" maxlength="64" autocomplete="off" spellcheck="false" />
+        <button type="submit" id="acct-redeem-btn" class="acct-btn acct-btn-primary">Redeem Key</button>
+      </form>
+      <div id="acct-redeem-alert" class="alert" style="margin-top:.85rem;margin-bottom:0;"></div>
+    </div>
+
+    <p class="acct-section-title">Saved Presets <span id="acct-presets-count" style="font-weight:600;opacity:.85;"></span></p>
+    <div class="acct-card">
+      <div id="acct-presets-list" class="acct-card-sub" style="margin-top:0;">Loading presets…</div>
     </div>
 
     <p class="acct-section-title">Actions</p>

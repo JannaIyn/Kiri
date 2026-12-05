@@ -16,16 +16,24 @@ import {
   blacklist,
   createSession,
   dailyCount,
+  deletePresetRecord,
   deleteSession,
   effectiveLimit,
+  ensureUserData,
+  getPreset,
   getSession,
   incidents,
   isPremium,
   isVerified,
+  keysDb,
+  listPresets,
   maintenanceMode,
   onCooldown,
+  presetLimit,
   recordUsage,
+  savePresetRecord,
   stats,
+  userData,
   verifiedUsers,
 } from './src/state.js';
 import { obfuscateSource, runDarklua } from './src/obfuscator.js';
@@ -171,12 +179,13 @@ app.disable('x-powered-by');
 
 app.use(compression({ threshold: 1024 }));
 app.use(cookieParser());
+app.use(express.json({ limit: '64kb' }));
 
 const allowedOrigins = (process.env.CORS_ORIGINS || '*').split(',');
 app.use(
   cors({
     origin: allowedOrigins.includes('*') ? true : allowedOrigins,
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['X-API-Key', 'Content-Type', 'Accept'],
     exposedHeaders: ['X-Request-ID'],
     maxAge: 600,
@@ -470,9 +479,13 @@ app.get('/api/me', (req, res) => {
   const limit = effectiveLimit(uid);
   const cd = onCooldown(uid);
 
+  const ud = userData.get(uid);
+  const premUntil = ud?.premium_until || 0;
+
   const result: Record<string, unknown> = {
     uid,
     premium,
+    premium_until: premUntil > Date.now() / 1000 ? premUntil : null,
     daily_used: used,
     daily_limit: limit >= 10 ** 8 ? null : limit,
     cooldown_remaining: Math.round(cd * 10) / 10,
@@ -489,6 +502,177 @@ app.get('/api/me', (req, res) => {
   }
 
   res.json(result);
+});
+
+// ── Presets & Key Redemption endpoints ────────────────────────────────────────
+
+function normalizePresetLayers(raw: unknown): string[] {
+  if (raw === undefined || raw === null) return [];
+  let parts: string[];
+  if (Array.isArray(raw)) {
+    parts = raw.map((p) => String(p).trim().toLowerCase()).filter(Boolean);
+  } else if (typeof raw === 'string') {
+    parts = raw.split(',').map((p) => p.trim().toLowerCase()).filter(Boolean);
+  } else {
+    throw new HttpError(400, 'Invalid disabled_layers format.');
+  }
+  const bad = parts.filter((p) => !VALID_WEB_LAYERS.has(p));
+  if (bad.length > 0) {
+    throw new HttpError(
+      400,
+      `Unknown layer(s): ${bad.join(', ')}. Valid: ${Array.from(VALID_WEB_LAYERS).sort().join(', ')}.`
+    );
+  }
+  return Array.from(new Set(parts));
+}
+
+app.get('/api/presets', (req, res, next) => {
+  try {
+    const uid = requireAuth(req);
+    const rows = listPresets(uid);
+    res.json({
+      presets: rows,
+      count: rows.length,
+      limit: presetLimit(uid),
+      premium: isPremium(uid),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/presets', (req, res, next) => {
+  try {
+    const uid = requireAuth(req);
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const name = String(body.name ?? '').trim().slice(0, 32);
+    if (!name) {
+      throw new HttpError(400, 'Preset name cannot be empty.');
+    }
+
+    const rawLevel = String(body.level ?? 'basic').trim().toLowerCase();
+    let levelStr: 'basic' | 'ultra';
+    if (rawLevel === '3' || rawLevel === 'ultra') {
+      levelStr = 'ultra';
+    } else if (rawLevel === '1' || rawLevel === 'basic') {
+      levelStr = 'basic';
+    } else {
+      throw new HttpError(400, 'Invalid level. Use basic (1) or ultra (3).');
+    }
+
+    const premium = isPremium(uid);
+    if (levelStr === 'ultra' && !premium) {
+      throw new HttpError(403, 'Level 3 (Ultra) is a premium feature.');
+    }
+
+    const rawLayers = body.disabled_layers !== undefined ? body.disabled_layers : body.layers;
+    const disabledLayers = normalizePresetLayers(rawLayers);
+
+    const existing = getPreset(uid, name);
+    const limit = presetLimit(uid);
+    if (!existing && listPresets(uid).length >= limit) {
+      const hint = premium ? '' : ' Upgrade to Premium for up to 10 presets.';
+      throw new HttpError(403, `Preset limit reached (${limit}/${limit}).${hint}`);
+    }
+
+    const expiration = body.expiration !== undefined ? Boolean(body.expiration) : (existing ? existing.expiration : true);
+    let preserveName = existing ? existing.preserve_name : false;
+    if (body.preserve_name !== undefined) {
+      preserveName = Boolean(body.preserve_name);
+      if (preserveName && !premium) {
+        throw new HttpError(403, 'Preserve filename is a premium feature.');
+      }
+    }
+
+    const saved = savePresetRecord(uid, name, levelStr, expiration, preserveName, disabledLayers);
+    const rows = listPresets(uid);
+    res.json({
+      ok: true,
+      updated: Boolean(existing),
+      preset: saved,
+      presets: rows,
+      count: rows.length,
+      limit,
+      premium,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/presets/delete', (req, res, next) => {
+  try {
+    const uid = requireAuth(req);
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const name = String(body.name ?? '').trim();
+    if (!name) {
+      throw new HttpError(400, 'Preset name is required.');
+    }
+    if (!deletePresetRecord(uid, name)) {
+      throw new HttpError(404, `No preset named '${name}'.`);
+    }
+    const rows = listPresets(uid);
+    res.json({
+      ok: true,
+      deleted: name,
+      presets: rows,
+      count: rows.length,
+      limit: presetLimit(uid),
+      premium: isPremium(uid),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/redeem', (req, res, next) => {
+  try {
+    const uid = requireAuth(req);
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const key = String(body.key ?? '').toUpperCase().trim();
+    if (!key) {
+      throw new HttpError(400, 'Please enter a premium key.');
+    }
+    const rec = keysDb.get(key);
+    if (!rec) {
+      throw new HttpError(404, 'That key does not exist.');
+    }
+    const now = Date.now() / 1000;
+    if (rec.expires && now > rec.expires) {
+      throw new HttpError(400, 'That key has expired.');
+    }
+    const maxUses = rec.max_uses || 1;
+    const useCount = rec.use_count || 0;
+    if (maxUses === 1 && rec.redeemed_by && rec.redeemed_by === uid) {
+      throw new HttpError(400, 'You have already redeemed this key.');
+    }
+    if (maxUses === 1 && rec.redeemed_by) {
+      throw new HttpError(400, 'That key has already been used.');
+    }
+    if (maxUses > 1 && useCount >= maxUses) {
+      throw new HttpError(400, `This key has reached its maximum uses (${maxUses}).`);
+    }
+
+    const durationDays = rec.duration_days || 30;
+    const premiumUntil = now + durationDays * 86400;
+    const ud = ensureUserData(uid);
+    ud.premium_until = premiumUntil;
+    ud.cooldown_until = 0;
+
+    rec.use_count = useCount + 1;
+    if (maxUses === 1) {
+      rec.redeemed_by = uid;
+    }
+
+    res.json({
+      ok: true,
+      duration_days: durationDays,
+      premium_until: premiumUntil,
+      message: `Premium activated for ${durationDays} day${durationDays === 1 ? '' : 's'}!`,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ── Obfuscation endpoints ─────────────────────────────────────────────────────

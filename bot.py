@@ -305,23 +305,25 @@ def _db_init() -> None:
 
 
 async def _db_load_all() -> None:
-    global whitelist, blacklist, user_data, keys_db
     async with _db_lock:
         conn = _db_conn()
         try:
-            whitelist = {
+            whitelist.clear()
+            whitelist.update({
                 int(r["uid"]): {
                     "uid": int(r["uid"]), "added_by": r["added_by"],
                     "added_at": r["added_at"], "role_id": r["role_id"],
                 }
                 for r in conn.execute("SELECT uid, added_by, added_at, role_id FROM whitelist")
-            }
-            blacklist = {
+            })
+            blacklist.clear()
+            blacklist.update({
                 int(r["uid"]): {"uid": int(r["uid"]), "added_by": r["added_by"], "added_at": r["added_at"]}
                 for r in conn.execute("SELECT uid, added_by, added_at FROM blacklist")
-            }
+            })
             _rows = list(conn.execute("SELECT uid, count, date, cooldown_until, bonus, premium_until, gift_cooldown_until, verified FROM user_data"))
-            user_data = {
+            user_data.clear()
+            user_data.update({
                 int(r["uid"]): {
                     "uid": int(r["uid"]), "count": int(r["count"] or 0),
                     "date": r["date"] or _today(), "cooldown_until": float(r["cooldown_until"] or 0.0),
@@ -330,10 +332,11 @@ async def _db_load_all() -> None:
                     "verified": int(r["verified"] or 0),
                 }
                 for r in _rows
-            }
+            })
             verified.clear()
             verified.update(int(r["uid"]) for r in _rows if int(r["verified"] or 0))
-            keys_db = {
+            keys_db.clear()
+            keys_db.update({
                 str(r["key"]): {
                     "key": str(r["key"]), "duration_days": int(r["duration_days"] or 30),
                     "issued_by": int(r["issued_by"] or 0), "issued_at": r["issued_at"] or _today(),
@@ -343,7 +346,7 @@ async def _db_load_all() -> None:
                     "redeemed_by": r["redeemed_by"],
                 }
                 for r in conn.execute("SELECT key, duration_days, issued_by, issued_at, expires, max_uses, use_count, redeemed_by FROM keys")
-            }
+            })
             api_tokens.clear()
             api_tokens.update({
                 str(r["token"]): {"uid": int(r["uid"]), "created_at": r["created_at"]}
@@ -2161,6 +2164,13 @@ def _start_api_server() -> None:
         is_verified       = is_verified,
         get_bot_latency   = lambda: round(bot.latency * 1000, 1),
         get_incidents     = _get_incidents_from_db,
+        keys_db           = keys_db,
+        preset_list       = _preset_list,
+        preset_get        = _preset_get,
+        preset_count      = _preset_count,
+        preset_save       = _preset_save,
+        preset_delete     = _preset_delete_one,
+        preset_limit      = _preset_limit,
     )
 
     port = int(os.environ.get("PORT", "8080"))

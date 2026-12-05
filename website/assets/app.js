@@ -413,8 +413,19 @@ function initObfuscatorPage() {
   var batchFileLabel = document.getElementById('batch-file-name');
   var batchSummary   = document.getElementById('batch-summary');
 
-  var _isLoggedIn  = false;
-  var _batchZipB64 = null;
+  var presetSection  = document.getElementById('preset-section');
+  var presetSelect   = document.getElementById('preset-select');
+  var presetCountEl  = document.getElementById('preset-count');
+  var presetDelBtn   = document.getElementById('preset-del-btn');
+  var presetNameIn   = document.getElementById('preset-name');
+  var presetSaveBtn  = document.getElementById('preset-save-btn');
+  var presetMsgEl    = document.getElementById('preset-msg');
+
+  var _isLoggedIn    = false;
+  var _isPremUser    = false;
+  var _batchZipB64   = null;
+  var _presetsCache  = [];
+  var _presetsLoaded = false;
 
   // Show auth error from OAuth redirect (?auth_error=...)
   var _authErr = new URLSearchParams(location.search).get('auth_error');
@@ -501,16 +512,21 @@ function initObfuscatorPage() {
     var res = await apiRequest('GET', '/api/me', null, null);
     if (!res.ok) {
       _isLoggedIn = false;
+      _isPremUser = false;
+      _presetsLoaded = false;
       if (loginView) loginView.style.display = '';
       if (userView)  userView.style.display  = 'none';
+      if (presetSection) presetSection.style.display = 'none';
       if (premBadge) { premBadge.textContent = '—'; premBadge.className = 'badge'; premBadge.style.background = 'rgba(148,163,184,.1)'; premBadge.style.color = 'var(--muted)'; }
       if (cdEl)      { cdEl.textContent = '—'; cdEl.style.color = ''; }
       return;
     }
     var data = res.data;
     _isLoggedIn = true;
+    _isPremUser = Boolean(data.premium);
     if (loginView) loginView.style.display = 'none';
     if (userView)  userView.style.display  = '';
+    if (presetSection) presetSection.style.display = '';
     if (userAvatar && data.avatar_url) { userAvatar.src = data.avatar_url; userAvatar.style.display = 'block'; }
     if (userName)  userName.textContent = data.username || ('User #' + data.uid);
     if (userTier) {
@@ -536,6 +552,10 @@ function initObfuscatorPage() {
       premBadge.className = 'badge ' + (data.premium ? 'badge-purple' : '');
       premBadge.style.background = data.premium ? '' : 'rgba(148,163,184,.1)';
       premBadge.style.color = '';
+    }
+    if (!_presetsLoaded) {
+      _presetsLoaded = true;
+      loadPresets();
     }
   }
 
@@ -609,20 +629,164 @@ function initObfuscatorPage() {
 
   // ── Protection layer toggle-all control ────────────────────────────────────
   var layerToggleAll = document.getElementById('layer-toggle-all');
+  function _allLayersEnabled() {
+    return Array.from(document.querySelectorAll('.layer-cb')).every(function (cb) { return cb.checked; });
+  }
+  function _syncLayerToggleLabel() {
+    if (layerToggleAll) {
+      layerToggleAll.textContent = _allLayersEnabled() ? 'Disable all' : 'Enable all';
+    }
+  }
   if (layerToggleAll) {
-    function _allEnabled() {
-      return Array.from(document.querySelectorAll('.layer-cb')).every(function (cb) { return cb.checked; });
-    }
-    function _syncToggleLabel() {
-      layerToggleAll.textContent = _allEnabled() ? 'Disable all' : 'Enable all';
-    }
     document.querySelectorAll('.layer-cb').forEach(function (cb) {
-      cb.addEventListener('change', _syncToggleLabel);
+      cb.addEventListener('change', _syncLayerToggleLabel);
     });
     layerToggleAll.addEventListener('click', function () {
-      var shouldEnable = !_allEnabled();
+      var shouldEnable = !_allLayersEnabled();
       document.querySelectorAll('.layer-cb').forEach(function (cb) { cb.checked = shouldEnable; });
-      _syncToggleLabel();
+      _syncLayerToggleLabel();
+    });
+  }
+
+  // ── Presets management ──────────────────────────────────────────────────────
+  var _presetMsgTimer = null;
+  function showPresetMsg(text, isErr) {
+    if (!presetMsgEl) return;
+    if (_presetMsgTimer) clearTimeout(_presetMsgTimer);
+    presetMsgEl.textContent = text;
+    presetMsgEl.className = 'text-xs mt-2 ' + (isErr ? 'preset-msg-err' : 'preset-msg-ok');
+    presetMsgEl.style.display = 'block';
+    _presetMsgTimer = setTimeout(function () {
+      presetMsgEl.style.display = 'none';
+    }, 3500);
+  }
+
+  function renderPresets(data, selectedName) {
+    if (!presetSelect) return;
+    _presetsCache = Array.isArray(data && data.presets) ? data.presets : [];
+    var count = data && data.count != null ? data.count : _presetsCache.length;
+    var limit = data && data.limit != null ? data.limit : (_isPremUser ? 10 : 3);
+    if (presetCountEl) presetCountEl.textContent = count + ' / ' + limit;
+
+    var prevVal = selectedName !== undefined ? selectedName : presetSelect.value;
+    presetSelect.innerHTML = '<option value="">' + (_presetsCache.length ? 'Select a preset…' : 'No saved presets yet') + '</option>';
+    var matchedVal = '';
+    _presetsCache.forEach(function (p) {
+      var opt = document.createElement('option');
+      opt.value = p.name;
+      var lvlLabel = p.level === 'ultra' ? 'Ultra' : 'Basic';
+      var offCount = Array.isArray(p.disabled_layers) ? p.disabled_layers.length : 0;
+      opt.textContent = p.name + ' (' + lvlLabel + (offCount ? ' · ' + offCount + ' off' : '') + ')';
+      presetSelect.appendChild(opt);
+      if (prevVal && p.name.toLowerCase() === String(prevVal).toLowerCase()) {
+        matchedVal = p.name;
+      }
+    });
+    presetSelect.value = matchedVal;
+    if (presetDelBtn) presetDelBtn.disabled = !matchedVal;
+  }
+
+  async function loadPresets(selectedName) {
+    if (!presetSection || !_isLoggedIn) return;
+    var res = await apiRequest('GET', '/api/presets', null, null);
+    if (res.ok) renderPresets(res.data, selectedName);
+  }
+
+  function applyPreset(name) {
+    if (!name) {
+      if (presetDelBtn) presetDelBtn.disabled = true;
+      return;
+    }
+    var p = _presetsCache.find(function (item) { return item.name.toLowerCase() === name.toLowerCase(); });
+    if (!p) {
+      if (presetDelBtn) presetDelBtn.disabled = true;
+      return;
+    }
+    if (presetDelBtn) presetDelBtn.disabled = false;
+    if (presetNameIn) presetNameIn.value = p.name;
+
+    var disabledSet = new Set(Array.isArray(p.disabled_layers) ? p.disabled_layers : []);
+    document.querySelectorAll('.layer-cb').forEach(function (cb) {
+      cb.checked = !disabledSet.has(cb.value);
+    });
+    _syncLayerToggleLabel();
+
+    if (levelSel) {
+      if (p.level === 'ultra' && !_isPremUser) {
+        levelSel.value = '1';
+        showPresetMsg('Loaded layers from "' + p.name + '" (Ultra requires Premium).', true);
+        return;
+      }
+      levelSel.value = p.level === 'ultra' ? '3' : '1';
+    }
+    showPresetMsg('Loaded preset "' + p.name + '".', false);
+  }
+
+  async function handleSavePreset() {
+    if (!_isLoggedIn || !presetNameIn || !presetSaveBtn) return;
+    var name = presetNameIn.value.trim().slice(0, 32);
+    if (!name) {
+      showPresetMsg('Enter a preset name first.', true);
+      presetNameIn.focus();
+      return;
+    }
+    var disabledLayers = [];
+    document.querySelectorAll('.layer-cb').forEach(function (cb) {
+      if (!cb.checked) disabledLayers.push(cb.value);
+    });
+    var levelVal = levelSel && levelSel.value === '3' ? 'ultra' : 'basic';
+
+    presetSaveBtn.disabled = true;
+    var origText = presetSaveBtn.textContent;
+    presetSaveBtn.textContent = 'Saving…';
+    var res = await apiRequest('POST', '/api/presets', {
+      name: name,
+      level: levelVal,
+      disabled_layers: disabledLayers,
+    }, null);
+    presetSaveBtn.disabled = false;
+    presetSaveBtn.textContent = origText;
+
+    if (!res.ok) {
+      showPresetMsg((res.data && res.data.detail) || 'Could not save preset.', true);
+      return;
+    }
+    renderPresets(res.data, (res.data.preset && res.data.preset.name) || name);
+    showPresetMsg((res.data.updated ? 'Updated' : 'Saved') + ' preset "' + name + '".', false);
+  }
+
+  async function handleDeletePreset() {
+    if (!_isLoggedIn || !presetSelect || !presetDelBtn) return;
+    var name = presetSelect.value;
+    if (!name) return;
+
+    presetDelBtn.disabled = true;
+    var origText = presetDelBtn.textContent;
+    presetDelBtn.textContent = 'Deleting…';
+    var res = await apiRequest('POST', '/api/presets/delete', { name: name }, null);
+    presetDelBtn.textContent = origText;
+
+    if (!res.ok) {
+      presetDelBtn.disabled = false;
+      showPresetMsg((res.data && res.data.detail) || 'Could not delete preset.', true);
+      return;
+    }
+    if (presetNameIn && presetNameIn.value.trim().toLowerCase() === name.toLowerCase()) {
+      presetNameIn.value = '';
+    }
+    renderPresets(res.data, '');
+    showPresetMsg('Deleted preset "' + name + '".', false);
+  }
+
+  if (presetSelect)  presetSelect.addEventListener('change', function () { applyPreset(presetSelect.value); });
+  if (presetSaveBtn) presetSaveBtn.addEventListener('click', handleSavePreset);
+  if (presetDelBtn)  presetDelBtn.addEventListener('click', handleDeletePreset);
+  if (presetNameIn) {
+    presetNameIn.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleSavePreset();
+      }
     });
   }
 

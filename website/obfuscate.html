@@ -174,6 +174,23 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
         Settings
       </div>
+      <div id="preset-section" class="form-group" style="display:none;padding-bottom:1.1rem;border-bottom:1px solid var(--border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.45rem;">
+          <label for="preset-select" style="margin-bottom:0;">Presets</label>
+          <span id="preset-count" class="text-xs text-muted">0 / 3</span>
+        </div>
+        <div class="preset-row">
+          <select id="preset-select" class="select">
+            <option value="">Select a preset…</option>
+          </select>
+          <button type="button" id="preset-del-btn" class="btn-sm preset-btn-danger" disabled>Delete</button>
+        </div>
+        <div class="preset-row mt-2">
+          <input id="preset-name" type="text" maxlength="32" class="input preset-name-input" placeholder="Save current settings as…" />
+          <button type="button" id="preset-save-btn" class="btn-sm">Save</button>
+        </div>
+        <div id="preset-msg" class="text-xs mt-2" style="display:none;"></div>
+      </div>
       <div class="form-group">
         <label for="level">Protection Level</label>
         <select id="level" class="select">
