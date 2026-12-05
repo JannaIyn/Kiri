@@ -25,6 +25,7 @@ export async function onRequest(context) {
   headers.delete("accept-encoding");
   headers.set("x-forwarded-host", url.host);
   headers.set("x-forwarded-proto", "https");
+  headers.set("x-kiri-proxy", "pages");
 
   const init = {
     method: request.method,

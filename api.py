@@ -77,6 +77,19 @@ _DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
 _DISCORD_REDIRECT_URI  = os.environ.get("DISCORD_REDIRECT_URI", "")
 _OAUTH_CONFIGURED      = bool(_DISCORD_CLIENT_ID and _DISCORD_CLIENT_SECRET and _DISCORD_REDIRECT_URI)
 
+def _resolve_canonical_origin() -> str:
+    base = os.environ.get("WEBSITE_URL", "").strip().rstrip("/")
+    if base:
+        return base
+    if _DISCORD_REDIRECT_URI:
+        parsed = urllib.parse.urlparse(_DISCORD_REDIRECT_URI)
+        if parsed.scheme and parsed.netloc:
+            return f"{parsed.scheme}://{parsed.netloc}"
+    return ""
+
+_CANONICAL_ORIGIN = _resolve_canonical_origin()
+_CANONICAL_HOST   = urllib.parse.urlparse(_CANONICAL_ORIGIN).netloc.lower() if _CANONICAL_ORIGIN else ""
+
 def _client_ip(request: Optional[Request]) -> str:
     if not request:
         return "unknown"
@@ -106,6 +119,22 @@ class _SecurityMiddleware(BaseHTTPMiddleware):
         # Block path traversal and source-file probing
         if _SOURCE_BLOCK.search(path):
             return Response("Forbidden", status_code=403, media_type="text/plain")
+
+        # Redirect direct Railway domain browser visits to the canonical Cloudflare Pages URL
+        if (
+            _CANONICAL_ORIGIN
+            and _CANONICAL_HOST
+            and path != "/api/health/status"
+            and request.method in ("GET", "HEAD")
+            and not request.headers.get("x-api-key")
+            and request.headers.get("x-kiri-proxy") != "pages"
+        ):
+            req_host = request.headers.get("host", "").lower()
+            fwd_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip().lower()
+            is_local = req_host.startswith(("localhost", "127.0.0.1", "0.0.0.0"))
+            if not is_local and req_host != _CANONICAL_HOST and fwd_host != _CANONICAL_HOST:
+                qs = f"?{request.url.query}" if request.url.query else ""
+                return RedirectResponse(url=f"{_CANONICAL_ORIGIN}{path}{qs}", status_code=302)
 
         # Maintenance mode: serve maintenance page for all page requests
         _page_paths = {"/", "/obfuscate", "/faq", "/tos", "/privacy",
