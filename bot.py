@@ -164,7 +164,23 @@ _maintenance_mode: bool = False
 # ──────────────────────────────────────────────────────────────────────────────
 # DATABASE — connection, schema, load, save, user/key/stats helpers
 # ──────────────────────────────────────────────────────────────────────────────
-DB_PATH = os.environ.get("BOT_DB_PATH", "bot.sqlite3")
+def _resolve_db_path() -> str:
+    explicit = os.environ.get("BOT_DB_PATH", "").strip()
+    if explicit:
+        return explicit
+    vol = os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", "").strip()
+    if vol:
+        return os.path.join(vol, "bot.sqlite3")
+    if os.path.isdir("/data") and os.access("/data", os.W_OK):
+        return "/data/bot.sqlite3"
+    return "bot.sqlite3"
+
+
+DB_PATH = _resolve_db_path()
+_db_dir = os.path.dirname(os.path.abspath(DB_PATH))
+if _db_dir:
+    os.makedirs(_db_dir, exist_ok=True)
+print(f"[DB] Using SQLite path: {DB_PATH!r}")
 
 whitelist: dict[int, dict] = {}
 blacklist: dict[int, dict] = {}
@@ -189,8 +205,10 @@ _db_lock = asyncio.Lock()
 
 
 def _db_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
     return conn
 
 
