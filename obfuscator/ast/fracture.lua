@@ -29,13 +29,15 @@ end
 
 local function fracture_exprs(ast)
     local rw_expr, rw_stmt, rw_block
+    local fracture_budget = 120
 
     rw_expr = function(e)
         local t = e.type
         if t == 'binop' then
             rw_expr(e.a); rw_expr(e.b)
-            if (e.op == '+' or e.op == '-') and math.random(3) == 1
+            if fracture_budget > 0 and (e.op == '+' or e.op == '-') and math.random(3) == 1
                     and is_numeric_expr(e.a) and is_numeric_expr(e.b) then
+                fracture_budget = fracture_budget - 1
                 local pad = math.random(2, 31)
                 if e.op == '+' then
                     e.a = BINOP('+', e.a, N(pad))
@@ -44,17 +46,19 @@ local function fracture_exprs(ast)
                     e.a = BINOP('+', e.a, N(pad))
                     e.b = BINOP('+', e.b, N(pad))
                 end
-            elseif e.op == '*' and math.random(4) == 1
+            elseif fracture_budget > 0 and e.op == '*' and math.random(4) == 1
                     and is_numeric_expr(e.a) and is_numeric_expr(e.b) then
+                fracture_budget = fracture_budget - 1
                 local pad        = math.random(1, 15)
                 local minuend    = BINOP('*', e.a, BINOP('+', e.b, N(pad)))
                 local subtrahend = BINOP('*', e.a, N(pad))
                 e.type = 'binop'; e.op = '-'
                 e.a    = minuend; e.b  = subtrahend
             end
-        elseif t == 'num' and math.random(5) == 1
+        elseif t == 'num' and fracture_budget > 0 and math.random(5) == 1
                 and type(e.value) == 'number' and e.value == e.value
                 and math.abs(e.value) >= 2 and math.abs(e.value) <= 10000000 and math.floor(e.value) == e.value then
+            fracture_budget = fracture_budget - 1
             local v    = e.value
             local P    = math.random(3, 97)
             local mode = math.random(3)

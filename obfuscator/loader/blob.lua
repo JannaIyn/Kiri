@@ -107,7 +107,7 @@ function M.build(enc, key1, key2, key3, master_key, level, N, gate_target)
         local alpha = {}
         for ii = 1, 64 do alpha[ii] = sa[ii] end
 
-        local ep = {}; local gc = 0; local gn = math.random(2, 6)
+        local ep = {}; local gc = 0; local gn = math.random(24, 48)
         for ii = 1, #cb, 3 do
             local b0, b1, b2 = cb[ii], cb[ii+1], cb[ii+2]
             local v0 = math.floor(b0 / 4)
@@ -118,7 +118,7 @@ function M.build(enc, key1, key2, key3, master_key, level, N, gate_target)
             gc = gc + 1
             if gc >= gn then
                 ep[#ep+1] = (math.random(2) == 1) and "," or ";"
-                gc = 0; gn = math.random(2, 6)
+                gc = 0; gn = math.random(24, 48)
             end
         end
 

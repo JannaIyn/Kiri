@@ -179,7 +179,7 @@ app.disable('x-powered-by');
 
 app.use(compression({ threshold: 1024 }));
 app.use(cookieParser());
-app.use(express.json({ limit: '64kb' }));
+app.use(express.json({ limit: '256kb' }));
 
 const allowedOrigins = (process.env.CORS_ORIGINS || '*').split(',');
 app.use(
@@ -679,7 +679,10 @@ app.post('/api/redeem', (req, res, next) => {
 
 const uploadSingle = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_INPUT_BYTES + 1024 * 64 },
+  limits: {
+    fileSize: MAX_INPUT_BYTES + 1024 * 64,
+    fieldSize: MAX_INPUT_BYTES + 1024 * 64,
+  },
 });
 
 const uploadBatch = multer({

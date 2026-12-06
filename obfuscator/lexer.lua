@@ -25,7 +25,8 @@ function M.tokenize(src)
 
     local function read_long_bracket(level)
         local buf = {}
-        if peek() == '\n' then i = i + 1; line = line + 1 end
+        if peek() == '\r' and peek(1) == '\n' then i = i + 2; line = line + 1
+        elseif peek() == '\n' then i = i + 1; line = line + 1 end
         while i <= n do
             local c = peek()
             if c == ']' then
@@ -60,6 +61,81 @@ function M.tokenize(src)
         return nil
     end
 
+    local function read_escape(buf, is_backtick)
+        local nc = peek()
+        i = i + 1
+        if nc == 'n' then buf[#buf+1] = '\n'
+        elseif nc == 't' then buf[#buf+1] = '\t'
+        elseif nc == 'r' then buf[#buf+1] = '\r'
+        elseif nc == '\\' then buf[#buf+1] = '\\'
+        elseif nc == "'" then buf[#buf+1] = "'"
+        elseif nc == '"' then buf[#buf+1] = '"'
+        elseif is_backtick and (nc == '`' or nc == '{' or nc == '}') then buf[#buf+1] = nc
+        elseif nc >= '0' and nc <= '9' then
+            local digits = nc
+            if is_digit(peek()) then
+                digits = digits .. peek(); i = i + 1
+                if is_digit(peek()) then
+                    digits = digits .. peek(); i = i + 1
+                end
+            end
+            buf[#buf+1] = string.char(tonumber(digits))
+        elseif nc == 'x' then
+            local h1 = peek(); i = i + 1
+            local h2 = peek(); i = i + 1
+            buf[#buf+1] = string.char(tonumber(h1 .. h2, 16))
+        elseif nc == 'u' then
+            if peek() ~= '{' then err("malformed \\u escape: missing '{'") end
+            i = i + 1
+            local hstart = i
+            while is_hex(peek()) do i = i + 1 end
+            if peek() ~= '}' then err("malformed \\u escape: missing '}'") end
+            local hex = src:sub(hstart, i - 1)
+            if #hex == 0 then err("empty \\u{} escape") end
+            i = i + 1
+            local cp = tonumber(hex, 16)
+            if not cp or cp < 0 or cp > 0x10FFFF then
+                err("invalid Unicode codepoint in \\u{} escape")
+            end
+            if cp < 0x80 then
+                buf[#buf+1] = string.char(cp)
+            elseif cp < 0x800 then
+                buf[#buf+1] = string.char(
+                    0xC0 + math.floor(cp / 0x40),
+                    0x80 + (cp % 0x40))
+            elseif cp < 0x10000 then
+                buf[#buf+1] = string.char(
+                    0xE0 + math.floor(cp / 0x1000),
+                    0x80 + (math.floor(cp / 0x40) % 0x40),
+                    0x80 + (cp % 0x40))
+            else
+                buf[#buf+1] = string.char(
+                    0xF0 + math.floor(cp / 0x40000),
+                    0x80 + (math.floor(cp / 0x1000) % 0x40),
+                    0x80 + (math.floor(cp / 0x40) % 0x40),
+                    0x80 + (cp % 0x40))
+            end
+        elseif nc == 'z' then
+            while i <= n do
+                local zc = peek()
+                if zc == ' ' or zc == '\t' or zc == '\r' then i = i + 1
+                elseif zc == '\n' then i = i + 1; line = line + 1
+                else break end
+            end
+        elseif nc == 'a' then buf[#buf+1] = '\a'
+        elseif nc == 'b' then buf[#buf+1] = '\b'
+        elseif nc == 'f' then buf[#buf+1] = '\f'
+        elseif nc == 'v' then buf[#buf+1] = '\v'
+        elseif nc == '\r' then
+            if peek() == '\n' then i = i + 1 end
+            buf[#buf+1] = '\n'; line = line + 1
+        elseif nc == '\n' then
+            buf[#buf+1] = '\n'; line = line + 1
+        else
+            buf[#buf+1] = nc or ''
+        end
+    end
+
     local function read_string(quote)
         i = i + 1  -- past opening quote
         local buf = {}
@@ -69,75 +145,8 @@ function M.tokenize(src)
                 i = i + 1
                 return table.concat(buf)
             elseif c == '\\' then
-                local nc = peek(1)
-                i = i + 2
-                if nc == 'n' then buf[#buf+1] = '\n'
-                elseif nc == 't' then buf[#buf+1] = '\t'
-                elseif nc == 'r' then buf[#buf+1] = '\r'
-                elseif nc == '\\' then buf[#buf+1] = '\\'
-                elseif nc == "'" then buf[#buf+1] = "'"
-                elseif nc == '"' then buf[#buf+1] = '"'
-                elseif nc == '0' or nc == '1' or nc == '2' or nc == '3' or
-                       nc == '4' or nc == '5' or nc == '6' or nc == '7' or
-                       nc == '8' or nc == '9' then
-                    i = i - 1
-                    local digits = nc
-                    if is_digit(peek()) then
-                        local d2 = peek()
-                        digits = digits .. d2; i = i + 1
-                        if is_digit(peek()) then
-                            digits = digits .. peek(); i = i + 1
-                        end
-                    end
-                    buf[#buf+1] = string.char(tonumber(digits))
-                elseif nc == 'x' then
-                    local h1 = peek(); i = i + 1
-                    local h2 = peek(); i = i + 1
-                    buf[#buf+1] = string.char(tonumber(h1 .. h2, 16))
-                elseif nc == 'u' then
-                    if peek() ~= '{' then err("malformed \\u escape: missing '{'") end
-                    i = i + 1
-                    local hstart = i
-                    while is_hex(peek()) do i = i + 1 end
-                    if peek() ~= '}' then err("malformed \\u escape: missing '}'") end
-                    local hex = src:sub(hstart, i - 1)
-                    if #hex == 0 then err("empty \\u{} escape") end
-                    i = i + 1  -- past '}'
-                    local cp = tonumber(hex, 16)
-                    if not cp or cp < 0 or cp > 0x10FFFF then
-                        err("invalid Unicode codepoint in \\u{} escape")
-                    end
-                    if cp < 0x80 then
-                        buf[#buf+1] = string.char(cp)
-                    elseif cp < 0x800 then
-                        buf[#buf+1] = string.char(
-                            0xC0 + math.floor(cp / 0x40),
-                            0x80 + (cp % 0x40))
-                    elseif cp < 0x10000 then
-                        buf[#buf+1] = string.char(
-                            0xE0 + math.floor(cp / 0x1000),
-                            0x80 + (math.floor(cp / 0x40) % 0x40),
-                            0x80 + (cp % 0x40))
-                    else
-                        buf[#buf+1] = string.char(
-                            0xF0 + math.floor(cp / 0x40000),
-                            0x80 + (math.floor(cp / 0x1000) % 0x40),
-                            0x80 + (math.floor(cp / 0x40) % 0x40),
-                            0x80 + (cp % 0x40))
-                    end
-                elseif nc == 'z' then
-                    while i <= n do
-                        local zc = peek()
-                        if zc == ' ' or zc == '\t' or zc == '\r' then i = i + 1
-                        elseif zc == '\n' then i = i + 1; line = line + 1
-                        else break end
-                    end
-                elseif nc == 'a' then buf[#buf+1] = '\a'
-                elseif nc == 'b' then buf[#buf+1] = '\b'
-                elseif nc == 'f' then buf[#buf+1] = '\f'
-                elseif nc == 'v' then buf[#buf+1] = '\v'
-                elseif nc == '\n' then buf[#buf+1] = '\n'; line = line + 1
-                else buf[#buf+1] = nc end
+                i = i + 1
+                read_escape(buf, false)
             elseif c == '\n' then
                 err("unterminated string")
             else
@@ -239,17 +248,8 @@ function M.tokenize(src)
                     closed = true
                     break
                 elseif cc == '\\' then
-                    local nc = peek(1)
-                    if nc == '`' then buf[#buf+1] = '`'; i = i + 2
-                    elseif nc == '{' then buf[#buf+1] = '{'; i = i + 2
-                    elseif nc == '}' then buf[#buf+1] = '}'; i = i + 2
-                    elseif nc == '\\' then buf[#buf+1] = '\\'; i = i + 2
-                    elseif nc == 'n' then buf[#buf+1] = '\n'; i = i + 2
-                    elseif nc == 't' then buf[#buf+1] = '\t'; i = i + 2
-                    elseif nc == 'r' then buf[#buf+1] = '\r'; i = i + 2
-                    elseif nc == "'" then buf[#buf+1] = "'"; i = i + 2
-                    elseif nc == '"' then buf[#buf+1] = '"'; i = i + 2
-                    else buf[#buf+1] = nc or ''; i = i + 2 end
+                    i = i + 1
+                    read_escape(buf, true)
                 elseif cc == '{' then
                     flush_text()
                     tokens[#tokens+1] = {type='op',   value='..',       line=line}

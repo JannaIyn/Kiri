@@ -35,10 +35,11 @@ local function inject_junk_proto(p, density)
     local junk_before = {}   -- junk_before[i] = list of instr-tables (or nil)
     local new_abs    = {}    -- new_abs[i]     = position of orig[i] in new code
 
+    local eff_density = (#orig > 300) and math.max(density, math.floor(#orig / 28)) or density
     local cur = 0
     for i = 1, n do
         local junk = nil
-        if i > 1 and math.random(density) == 1 then
+        if i > 1 and math.random(eff_density) == 1 then
             local variant = JUNK_VARIANTS[math.random(#JUNK_VARIANTS)]
             junk = variant()
         end
@@ -118,18 +119,49 @@ local function shuffle_blocks_proto(p)
         return
     end
 
-    local blocks = {}
+    local raw_blocks = {}
     for bi = 1, #starts do
         local s = starts[bi]
         local e = (starts[bi + 1] or (n + 1)) - 1
         local last_op = code[e][1]
-        blocks[bi] = {
+        raw_blocks[bi] = {
             orig_start    = s,
             orig_end      = e,
             orig_len      = e - s + 1,
             falls_through = not TERMINAL[last_op],
-            next_block    = bi + 1,
         }
+    end
+
+    local blocks
+    if #raw_blocks > 24 then
+        blocks = {}
+        blocks[1] = {
+            orig_start    = raw_blocks[1].orig_start,
+            orig_end      = raw_blocks[1].orig_end,
+            orig_len      = raw_blocks[1].orig_len,
+            falls_through = raw_blocks[1].falls_through,
+            next_block    = 2,
+        }
+        local target_groups = 24
+        local stride = math.max(2, math.ceil((#raw_blocks - 1) / target_groups))
+        local idx = 2
+        while idx <= #raw_blocks do
+            local g_end = math.min(#raw_blocks, idx + math.random(math.max(1, stride - 1), stride + 1) - 1)
+            local first_b = raw_blocks[idx]
+            local last_b  = raw_blocks[g_end]
+            local bi = #blocks + 1
+            blocks[bi] = {
+                orig_start    = first_b.orig_start,
+                orig_end      = last_b.orig_end,
+                orig_len      = last_b.orig_end - first_b.orig_start + 1,
+                falls_through = last_b.falls_through,
+                next_block    = bi + 1,
+            }
+            idx = g_end + 1
+        end
+    else
+        blocks = raw_blocks
+        for bi = 1, #blocks do blocks[bi].next_block = bi + 1 end
     end
 
     local order = {1}

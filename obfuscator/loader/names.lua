@@ -31,7 +31,10 @@ function M.new(level)
         ['off']=true,['len']=true,['parse_num']=true,
         ['lo']=true,['hi']=true,['res']=true,['hb']=true,
         ['ce']=true,['cf']=true,['gm']=true,['m1']=true,['m2']=true,['fld']=true,
-        ['prev']=true,['eb']=true,['derv']=true,
+        ['prev']=true,['eb']=true,['derv']=true,['flags']=true,['cmf']=true,
+        ['uv']=true,['sv']=true,['sh']=true,['xt']=true,['bx']=true,
+        ['arr']=true,['epos']=true,['sl']=true,['qn']=true,['q0']=true,['q1']=true,['q2']=true,
+        ['ai']=true,['mask']=true,
     }
 
     local CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -103,6 +106,7 @@ function M.new(level)
     local NAME_NALPHA    = mangle()
     local NAME_NATAB     = mangle()
     local NAME_BXOR      = mangle()
+    local NAME_XTAB      = mangle()
 
     local NAME_PCALL  = mangle()
     local NAME_XPCALL = mangle()
@@ -144,6 +148,7 @@ function M.new(level)
 
     local NAME_UNPACK  = mangle()
     local NAME_SELECT  = mangle()
+    local NAME_PACK    = mangle()
     local NAME_TYPET   = mangle()
     local NAME_NEXT    = mangle()
     local NAME_BOX     = mangle()
@@ -467,6 +472,7 @@ function M.new(level)
         NAME_NALPHA          = NAME_NALPHA,
         NAME_NATAB           = NAME_NATAB,
         NAME_BXOR            = NAME_BXOR,
+        NAME_XTAB            = NAME_XTAB,
         NAME_PCALL           = NAME_PCALL,
         NAME_XPCALL          = NAME_XPCALL,
         NAME_ERROR           = NAME_ERROR,
@@ -506,6 +512,7 @@ function M.new(level)
         NAME_BLOBH           = NAME_BLOBH,
         NAME_UNPACK          = NAME_UNPACK,
         NAME_SELECT          = NAME_SELECT,
+        NAME_PACK            = NAME_PACK,
         NAME_TYPET           = NAME_TYPET,
         NAME_NEXT            = NAME_NEXT,
         NAME_BOX             = NAME_BOX,

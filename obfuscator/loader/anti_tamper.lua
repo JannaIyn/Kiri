@@ -98,8 +98,18 @@ function M.emit_gate1(L, N, GP)
     L("        if " .. NAME_DINFO .. " and (not " .. NAME_GINFO .. ") then")
     L("            local " .. GMN_OK .. ", " .. GMN_N_VAR .. " = " .. NAME_PCALL
         .. "(" .. NAME_DINFO .. ", 2, " .. _larg .. ")")
-    L("            if " .. GMN_OK .. " and " .. NAME_TYPE .. "(" .. GMN_N_VAR
-        .. ") == " .. DS("number") .. " then " .. GMN_LN .. " = " .. GMN_N_VAR .. " end")
+    do
+        local _fnk = NAME_CHR2 .. "(" .. obf_num(102) .. ")"
+        local _okf, _f2, _okd, _ld2 = mangle(), mangle(), mangle(), mangle()
+        L("            if " .. GMN_OK .. " and " .. NAME_TYPE .. "(" .. GMN_N_VAR .. ") == " .. DS("number") .. " then")
+        L("                local " .. _okf .. "," .. _f2 .. " = " .. NAME_PCALL .. "(" .. NAME_DINFO .. ", 2, " .. _fnk .. ")")
+        L("                if " .. _okf .. " and " .. _f2 .. " then")
+        L("                    local " .. _okd .. "," .. _ld2 .. " = " .. NAME_PCALL .. "(" .. NAME_DINFO .. ", " .. _f2 .. ", " .. _larg .. ")")
+        L("                    if " .. _okd .. " and " .. NAME_TYPE .. "(" .. _ld2 .. ") == " .. DS("number") .. " then " .. GMN_N_VAR .. " = " .. GMN_N_VAR .. " - " .. _ld2 .. " end")
+        L("                end")
+        L("                " .. GMN_LN .. " = " .. GMN_N_VAR)
+        L("            end")
+    end
     L("        end")
     L("        " .. NAME_G .. " = " .. NAME_G .. " + ((" .. GMN_LN .. " <= " .. obf_num(20) .. ") and " .. obf_num(GP[3]) .. " or " .. obf_num(0) .. ")")
 

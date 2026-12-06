@@ -43,8 +43,6 @@ function M.build(params)
     local blob_data  = blob_mod.build(enc, key1, key2, key3, master_key, level, N, _BASE_G)
     local chunks     = blob_data.chunks
     local N_CHUNKS   = chunks.n
-
-    local char_lit = cg.char_table_literal()
     -- Obfuscate tag values so they don't appear as a readable comma-separated list
     local _tag_exprs = {}
     for _, tv in ipairs(tags) do _tag_exprs[#_tag_exprs + 1] = obf_num(tv) end
@@ -270,25 +268,29 @@ function M.build(params)
         local MN   = chunks[ci].name_nib
         L("    do")
         L("        local " .. N.GMN_BP .. "=" .. obf_num(_cumoff)
-            .. " local " .. N.GMN_BI .. "=1 local " .. N.GMN_BT .. "=" .. obf_num(cend))
-        L("        while " .. N.GMN_BP .. "<" .. N.GMN_BT .. " do")
-        L("            local " .. N.GMN_BV .. "=" .. MN .. "[" .. N.NAME_BYTE .. "(" .. SN .. "," .. N.GMN_BI .. ")]")
-        L("            while " .. N.GMN_BV .. "==nil do " .. N.GMN_BI .. "=" .. N.GMN_BI .. "+1 "
-            .. N.GMN_BV .. "=" .. MN .. "[" .. N.NAME_BYTE .. "(" .. SN .. "," .. N.GMN_BI .. ")] end")
-        L("            local " .. N.GMN_V1 .. "=" .. MN .. "[" .. N.NAME_BYTE .. "(" .. SN .. "," .. N.GMN_BI .. "+1)]")
-        L("            local " .. N.GMN_V2 .. "=" .. MN .. "[" .. N.NAME_BYTE .. "(" .. SN .. "," .. N.GMN_BI .. "+2)]")
-        L("            local " .. N.GMN_V3 .. "=" .. MN .. "[" .. N.NAME_BYTE .. "(" .. SN .. "," .. N.GMN_BI .. "+3)]")
-        L("            " .. N.GMN_BI .. "=" .. N.GMN_BI .. "+4")
-        L("            " .. N.GMN_BP .. "=" .. N.GMN_BP .. "+1 " .. N.NAME_BLOB
-            .. "[" .. N.GMN_BP .. "]=" .. N.GMN_BV .. "*" .. obf_num(4)
-            .. "+(" .. N.GMN_V1 .. "-" .. N.GMN_V1 .. "%" .. obf_num(16) .. ")/" .. obf_num(16))
-        L("            if " .. N.GMN_BP .. "<" .. N.GMN_BT .. " then")
-        L("                " .. N.GMN_BP .. "=" .. N.GMN_BP .. "+1 " .. N.NAME_BLOB
-            .. "[" .. N.GMN_BP .. "]=(" .. N.GMN_V1 .. "%" .. obf_num(16) .. ")*" .. obf_num(16)
-            .. "+(" .. N.GMN_V2 .. "-" .. N.GMN_V2 .. "%" .. obf_num(4) .. ")/" .. obf_num(4))
-        L("                if " .. N.GMN_BP .. "<" .. N.GMN_BT .. " then")
-        L("                    " .. N.GMN_BP .. "=" .. N.GMN_BP .. "+1 " .. N.NAME_BLOB
-            .. "[" .. N.GMN_BP .. "]=(" .. N.GMN_V2 .. "%" .. obf_num(4) .. ")*" .. obf_num(64) .. "+" .. N.GMN_V3)
+            .. " local sl=#" .. SN .. " local " .. N.GMN_BI .. "=1 local " .. N.GMN_BT .. "=" .. obf_num(cend))
+        L("        local q0,q1,q2,qn=0,0,0,0")
+        L("        while " .. N.GMN_BI .. "<=sl and " .. N.GMN_BP .. "<" .. N.GMN_BT .. " do")
+        L("            local epos=" .. N.GMN_BI .. "+255 if epos>sl then epos=sl end")
+        L("            local arr={" .. N.NAME_BYTE .. "(" .. SN .. "," .. N.GMN_BI .. ",epos)}")
+        L("            " .. N.GMN_BI .. "=epos+1")
+        L("            for ai=1,#arr do")
+        L("                local " .. N.GMN_BV .. "=" .. MN .. "[arr[ai]]")
+        L("                if " .. N.GMN_BV .. "~=nil then")
+        L("                    if qn==0 then q0=" .. N.GMN_BV .. ";qn=1")
+        L("                    elseif qn==1 then q1=" .. N.GMN_BV .. ";qn=2")
+        L("                    elseif qn==2 then q2=" .. N.GMN_BV .. ";qn=3")
+        L("                    else")
+        L("                        " .. N.GMN_BP .. "=" .. N.GMN_BP .. "+1;" .. N.NAME_BLOB .. "[" .. N.GMN_BP .. "]=q0*4+(q1-q1%16)/16")
+        L("                        if " .. N.GMN_BP .. "<" .. N.GMN_BT .. " then")
+        L("                            " .. N.GMN_BP .. "=" .. N.GMN_BP .. "+1;" .. N.NAME_BLOB .. "[" .. N.GMN_BP .. "]=(q1%16)*16+(q2-q2%4)/4")
+        L("                            if " .. N.GMN_BP .. "<" .. N.GMN_BT .. " then")
+        L("                                " .. N.GMN_BP .. "=" .. N.GMN_BP .. "+1;" .. N.NAME_BLOB .. "[" .. N.GMN_BP .. "]=(q2%4)*64+" .. N.GMN_BV)
+        L("                            end")
+        L("                        end")
+        L("                        qn=0")
+        L("                        if " .. N.GMN_BP .. ">=" .. N.GMN_BT .. " then break end")
+        L("                    end")
         L("                end")
         L("            end")
         L("        end")
@@ -297,18 +299,6 @@ function M.build(params)
     end
 
     L("    local " .. N.NAME_TAGS .. " = " .. tag_lit)
-
-    L("    do")
-    L("        local " .. N.GMN_LS .. " = " .. obf_num(blob_data.lcg_seed))
-    L("        for i = 1, #" .. N.NAME_BLOB .. " do")
-    L("            " .. N.GMN_LS .. " = (" .. N.GMN_LS
-        .. " * " .. obf_num(blob_data.lcg_mul)
-        .. " + " .. obf_num(blob_data.lcg_add)
-        .. ") % " .. obf_num(blob_data.lcg_mod))
-    L("            " .. N.NAME_BLOB .. "[i] = (" .. N.NAME_BLOB
-        .. "[i] - " .. N.GMN_LS .. " % 256) % 256")
-    L("        end")
-    L("    end")
 
     local _i256 = mangle()
     local pd = blob_data.poly_degree
@@ -327,12 +317,20 @@ function M.build(params)
                  .. "+" .. _i256 .. "*" .. obf_num(ma)
                  .. "+" .. obf_num(mb) .. "+" .. N.NAME_G
     end
-    L("    for i = 1, #" .. N.NAME_BLOB .. " do local " .. _i256 .. "=i%256 "
-        .. N.NAME_BLOB .. "[i] = (" .. N.NAME_BLOB
-        .. "[i] - (" .. _poly_rhs .. ")) % 256 end")
-
     L("    local " .. N.NAME_BLOBH .. " = " .. obf_num(0))
-    L("    for i = 1, #" .. N.NAME_BLOB .. " do " .. N.NAME_BLOBH .. " = (" .. N.NAME_BLOBH .. " * 3 + " .. N.NAME_BLOB .. "[i]) % 256 end")
+    L("    do")
+    L("        local " .. N.GMN_LS .. " = " .. obf_num(blob_data.lcg_seed))
+    L("        local _lmul = " .. obf_num(blob_data.lcg_mul) .. " local _ladd = " .. obf_num(blob_data.lcg_add) .. " local _lmod = " .. obf_num(blob_data.lcg_mod))
+    L("        local _bh = 0")
+    L("        for i = 1, #" .. N.NAME_BLOB .. " do")
+    L("            " .. N.GMN_LS .. " = (" .. N.GMN_LS .. " * _lmul + _ladd) % _lmod")
+    L("            local " .. _i256 .. " = i % 256")
+    L("            local _bv = (" .. N.NAME_BLOB .. "[i] - (" .. N.GMN_LS .. " % 256) - (" .. _poly_rhs .. ")) % 256")
+    L("            " .. N.NAME_BLOB .. "[i] = _bv")
+    L("            _bh = (_bh * 3 + _bv) % 256")
+    L("        end")
+    L("        " .. N.NAME_BLOBH .. " = _bh")
+    L("    end")
 
     local positions = blob_data.positions
     local lens      = blob_data.lens
@@ -368,22 +366,20 @@ function M.build(params)
     end
 
     L("    local " .. N.NAME_BXOR .. " = bit32 and bit32.bxor")
-    L("    local function " .. N.NAME_XOR .. "(a, b)")
-    L("        if " .. N.NAME_BXOR .. " then return " .. N.NAME_BXOR .. "(a, b) end")
-    L("        local r, p = 0, 1")
-    L("        for _ = 1, 8 do")
-    L("            local ab, bb = a % 2, b % 2")
-    L("            if ab ~= bb then r = r + p end")
-    L("            a = (a - ab) / 2; b = (b - bb) / 2; p = p * 2")
-    L("        end")
-    L("        return r")
+    L("    local " .. N.NAME_XTAB)
+    L("    if not " .. N.NAME_BXOR .. " then")
+    L("        " .. N.NAME_XTAB .. " = {}")
+    L("        for _xa = 0, 15 do for _xb = 0, 15 do")
+    L("            local _xr, _xp, _aa, _bb = 0, 1, _xa, _xb")
+    L("            for _ = 1, 4 do local _u, _v = _aa % 2, _bb % 2 if _u ~= _v then _xr = _xr + _xp end _aa = (_aa - _u) / 2; _bb = (_bb - _v) / 2; _xp = _xp * 2 end")
+    L("            " .. N.NAME_XTAB .. "[_xa * 16 + _xb] = _xr")
+    L("        end end")
     L("    end")
 
     if level >= 3 then
-        L("    do local kl=#" .. N.NAME_KEY3)
-        L("        for i=1,#" .. N.NAME_ENC .. " do " .. N.NAME_ENC
-            .. "[i]=" .. N.NAME_XOR .. "(" .. N.NAME_ENC .. "[i],"
-            .. N.NAME_KEY3 .. "[((i-1)%kl)+1]) end")
+        L("    do local kl=#" .. N.NAME_KEY3 .. " local bx=" .. N.NAME_BXOR .. " local xt=" .. N.NAME_XTAB)
+        L("        if bx then for i=1,#" .. N.NAME_ENC .. " do " .. N.NAME_ENC .. "[i]=bx(" .. N.NAME_ENC .. "[i]," .. N.NAME_KEY3 .. "[((i-1)%kl)+1]) end")
+        L("        else for i=1,#" .. N.NAME_ENC .. " do local a=" .. N.NAME_ENC .. "[i] local b=" .. N.NAME_KEY3 .. "[((i-1)%kl)+1] " .. N.NAME_ENC .. "[i]=xt[(a-a%16)+(b-b%16)/16]*16+xt[(a%16)*16+(b%16)] end end")
         L("    end")
     end
 
@@ -398,22 +394,33 @@ function M.build(params)
     L("        end")
     L("        local out = {}")
     L("        local i, jj = 0, 0")
-    L("        for k = 1, #data do")
-    L("            i = (i + 1) % 256")
-    L("            jj = (jj + s[i]) % 256")
-    L("            s[i], s[jj] = s[jj], s[i]")
-    L("            out[k] = " .. N.NAME_XOR .. "(data[k], s[(s[i] + s[jj]) % 256])")
+    L("        local bx = " .. N.NAME_BXOR .. " local xt = " .. N.NAME_XTAB)
+    L("        if bx then")
+    L("            for k = 1, #data do")
+    L("                i = (i + 1) % 256")
+    L("                jj = (jj + s[i]) % 256")
+    L("                s[i], s[jj] = s[jj], s[i]")
+    L("                out[k] = bx(data[k], s[(s[i] + s[jj]) % 256])")
+    L("            end")
+    L("        else")
+    L("            for k = 1, #data do")
+    L("                i = (i + 1) % 256")
+    L("                jj = (jj + s[i]) % 256")
+    L("                s[i], s[jj] = s[jj], s[i]")
+    L("                local a, b = data[k], s[(s[i] + s[jj]) % 256]")
+    L("                out[k] = xt[(a - a % 16) + (b - b % 16) / 16] * 16 + xt[(a % 16) * 16 + (b % 16)]")
+    L("            end")
     L("        end")
     L("        return out")
     L("    end")
     L("    local " .. N.NAME_DECODED .. " = " .. N.NAME_RC4
         .. "(" .. N.NAME_KEY2 .. ", " .. N.NAME_ENC .. ")")
     L("    do")
-    L("        local kl = #" .. N.NAME_KEY1)
-    L("        for i = 1, #" .. N.NAME_DECODED .. " do")
-    L("            " .. N.NAME_DECODED .. "[i] = "
-        .. N.NAME_XOR .. "(" .. N.NAME_DECODED .. "[i], "
-        .. N.NAME_KEY1 .. "[((i - 1) % kl) + 1])")
+    L("        local kl = #" .. N.NAME_KEY1 .. " local bx = " .. N.NAME_BXOR .. " local xt = " .. N.NAME_XTAB)
+    L("        if bx then")
+    L("            for i = 1, #" .. N.NAME_DECODED .. " do " .. N.NAME_DECODED .. "[i] = bx(" .. N.NAME_DECODED .. "[i], " .. N.NAME_KEY1 .. "[((i - 1) % kl) + 1]) end")
+    L("        else")
+    L("            for i = 1, #" .. N.NAME_DECODED .. " do local a=" .. N.NAME_DECODED .. "[i] local b=" .. N.NAME_KEY1 .. "[((i-1)%kl)+1] " .. N.NAME_DECODED .. "[i]=xt[(a-a%16)+(b-b%16)/16]*16+xt[(a%16)*16+(b%16)] end")
     L("        end")
     L("    end")
 
@@ -445,7 +452,7 @@ function M.build(params)
           .. "(" .. N.NAME_ENV .. ",k) if f then " .. N.NAME_ENV_PROXY .. "[k]=f end end")
     end
     L("    end")
-    L("    " .. N.NAME_VM_FN .. "(" .. N.NAME_PROTO .. "," .. N.NAME_ENV_PROXY
+    L("    return " .. N.NAME_VM_FN .. "(" .. N.NAME_PROTO .. "," .. N.NAME_ENV_PROXY
         .. "," .. N.NAME_MK .. "," .. N.NAME_CHAR .. "," .. N.NAME_OPX .. ")")
     L("end)()")
 

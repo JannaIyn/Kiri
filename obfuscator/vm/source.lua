@@ -19,9 +19,9 @@ for i, name in ipairs(M.OP_NAMES) do M.OP[name] = i end
 
 M.VM_SOURCE = [==[
 local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
-    local __bxor__    = bit32 and bit32.bxor
     local __unpack__  = table.unpack or unpack
     local __select__  = select
+    local function __pack__(...) return __select__('#', ...), { ... } end
     local __typet__   = type({})
     local __next__    = next
     local __getmt__   = getmetatable
@@ -62,13 +62,7 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
                     if __bxor__ then
                         __lr__ = __bxor__(__la__, __lderv__)
                     else
-                        __lr__ = 0; local __lp__ = 1
-                        local __lb__ = __lderv__
-                        for _ = 1, 8 do
-                            local __lab__,__lbb__ = __la__%2,__lb__%2
-                            if __lab__~=__lbb__ then __lr__=__lr__+__lp__ end
-                            __la__=(__la__-__lab__)/2;__lb__=(__lb__-__lbb__)/2;__lp__=__lp__*2
-                        end
+                        __lr__ = __xtab__[(__la__ - __la__ % 16) + (__lderv__ - __lderv__ % 16) / 16] * 16 + __xtab__[(__la__ % 16) * 16 + (__lderv__ % 16)]
                     end
                     __lprev__ = (__lprev__ + __leb__ * __lr1__ + __li__) % 256
                     __lout__[__li__] = __CHAR__[__lr__]
@@ -81,24 +75,24 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
                     local __lkb__
                     if __lidx__ <= __lsl__ then __lkb__ = __lsalt__[__lidx__]
                     else __lkb__ = __lmk__[__lidx__ - __lsl__] end
+                    local __la__ = __lenc__[__li__]
                     local __lr__
                     if __bxor__ then
-                        __lr__ = __bxor__(__lenc__[__li__], __lkb__)
+                        __lr__ = __bxor__(__la__, __lkb__)
                     else
-                        local __la__, __lb__ = __lenc__[__li__], __lkb__
-                        __lr__ = 0; local __lp__ = 1
-                        for _ = 1, 8 do
-                            local __lab__, __lbb__ = __la__ % 2, __lb__ % 2
-                            if __lab__ ~= __lbb__ then __lr__ = __lr__ + __lp__ end
-                            __la__ = (__la__ - __lab__) / 2; __lb__ = (__lb__ - __lbb__) / 2; __lp__ = __lp__ * 2
-                        end
+                        __lr__ = __xtab__[(__la__ - __la__ % 16) + (__lkb__ - __lkb__ % 16) / 16] * 16 + __xtab__[(__la__ % 16) * 16 + (__lkb__ % 16)]
                     end
                     __lout__[__li__] = __CHAR__[__lr__]
                 end
             end
-            local __lresult__ = __btc__(__lout__, 1, __ln__)
+            local __lresult__ = __tc__ and __tc__(__lout__, "", 1, __ln__) or __btc__(__lout__, 1, __ln__)
             if c.__fld_n__ then
                 local __lnum__ = tonumber(__lresult__)
+                if not __lnum__ then
+                    if __lresult__ == "inf" then __lnum__ = 1/0
+                    elseif __lresult__ == "-inf" then __lnum__ = -1/0
+                    else __lnum__ = 0/0 end
+                end
                 __kcache__[c] = __lnum__
                 return __lnum__
             end
@@ -139,7 +133,7 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
         __dpt__[4] = function(__ins_v__)
             local __ln__ = __ins_v__[__slot_a__]
             if __ln__ == -1 then
-                for __li__ = 1, #__varargs__ do __sp__ = __sp__ + 1; __stk__[__sp__] = __varargs__[__li__] end
+                for __li__ = 1, (__varargs__.n or #__varargs__) do __sp__ = __sp__ + 1; __stk__[__sp__] = __varargs__[__li__] end
             else
                 for __li__ = 1, __ln__ do __sp__ = __sp__ + 1; __stk__[__sp__] = __varargs__[__li__] end
             end
@@ -230,7 +224,7 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
                 __lparts__[__li__] = __stk__[__sp__]; __stk__[__sp__] = nil; __sp__ = __sp__ - 1
             end
             for __li__ = 1, __ln__ do __lparts__[__li__] = tostring(__lparts__[__li__]) end
-            __sp__ = __sp__ + 1; __stk__[__sp__] = __btc__(__lparts__, 1, __ln__)
+            __sp__ = __sp__ + 1; __stk__[__sp__] = __tc__ and __tc__(__lparts__, "", 1, __ln__) or __btc__(__lparts__, 1, __ln__)
         end
         __dpt__[24] = function(__ins_v__)
             __stk__[__sp__] = not __stk__[__sp__]
@@ -300,8 +294,7 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
                 __fn_idx__ = __sp__
             end
             local __lfn__ = __stk__[__fn_idx__]; __stk__[__fn_idx__] = nil; __sp__ = __sp__ - 1
-            local __vrets__ = { __lfn__(__unpack__(__cargs__, 1, __cargs__.n)) }
-            local __nrets_a__ = #__vrets__
+            local __nrets_a__, __vrets__ = __pack__(__lfn__(__unpack__(__cargs__, 1, __cargs__.n)))
             if __nrets__ == -1 then
                 for __li__ = 1, __nrets_a__ do __sp__ = __sp__ + 1; __stk__[__sp__] = __vrets__[__li__] end
             else

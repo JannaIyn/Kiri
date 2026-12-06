@@ -65,8 +65,15 @@ function M.parse(tokens)
         end
     end
 
+    local try_skip_generic_params, try_skip_type
+
     local function skip_type_primitive()
         local t = tokens[pos]
+        if t.type == 'op' and t.value == '<' then
+            try_skip_generic_params()
+            skip_balanced('(', ')')
+            return
+        end
         if t.type == 'op' and t.value == '(' then skip_balanced('(', ')'); return end
         if t.type == 'op' and t.value == '{' then skip_balanced('{', '}'); return end
         if t.type == 'op' and t.value == '...' then
@@ -83,39 +90,46 @@ function M.parse(tokens)
         if t.type == 'str' or t.type == 'num' then advance(); return end
         if t.type == 'name' then
             advance()
-            while check('op', '.') do
-                advance()
-                expect('name')
-            end
-            if check('op', '<') then
-                skip_balanced('<', '>')
-            elseif check('op', '(') then
-                skip_balanced('(', ')')
+            while true do
+                if check('op', '.') then
+                    advance()
+                    expect('name')
+                elseif check('op', '<') then
+                    try_skip_generic_params()
+                elseif check('op', '(') then
+                    skip_balanced('(', ')')
+                elseif check('op', '...') then
+                    advance()
+                    break
+                else
+                    break
+                end
             end
             return
         end
         err("expected Luau type expression")
     end
 
-    local function try_skip_type()
+    function try_skip_type()
+        while check('op', '|') or check('op', '&') do advance() end
         skip_type_primitive()
         while true do
             local t = tokens[pos]
             if t.type ~= 'op' then return end
             local v = t.value
             if v == '?' then
-                advance()                    -- nilable modifier (postfix)
+                advance()
             elseif v == '|' or v == '&' then
-                advance(); skip_type_primitive()  -- union/intersection
+                advance(); skip_type_primitive()
             elseif v == '->' then
-                advance(); skip_type_primitive()  -- function return arrow
+                advance(); try_skip_type(); return
             else
                 return
             end
         end
     end
 
-    local function try_skip_generic_params()
+    function try_skip_generic_params()
         if not (peek().type == 'op' and peek().value == '<') then return end
         advance()  -- consume '<'
         local depth = 1
@@ -293,6 +307,10 @@ function M.parse(tokens)
             left = {type='unop', op=op, a=operand}
         else
             left = parse_simple_expr()
+        end
+        while check('op', '::') do
+            advance()
+            try_skip_type()
         end
         while true do
             local tk = tokens[pos]

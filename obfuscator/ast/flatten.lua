@@ -139,20 +139,22 @@ end
 
 local function flatten_blocks(ast)
     local rw_block
-    local flat_budget = 20
+    local flat_budget = 16
 
-    rw_block = function(block)
+    rw_block = function(block, in_repeat)
         for _, s in ipairs(block.stmts) do
             local t = s.type
             if t == 'if' then
-                for _, b in ipairs(s.blocks) do rw_block(b) end
-                if s.else_block then rw_block(s.else_block) end
-            elseif t == 'while' or t == 'repeat' or t == 'do' then
-                rw_block(s.body)
+                for _, b in ipairs(s.blocks) do rw_block(b, false) end
+                if s.else_block then rw_block(s.else_block, false) end
+            elseif t == 'repeat' then
+                rw_block(s.body, true)
+            elseif t == 'while' or t == 'do' then
+                rw_block(s.body, false)
             elseif t == 'fornum' or t == 'forgen' then
-                rw_block(s.body)
+                rw_block(s.body, false)
             elseif t == 'funcdecl' and s.body and s.body.body then
-                rw_block(s.body.body)
+                rw_block(s.body.body, false)
             end
         end
 
@@ -192,7 +194,7 @@ local function flatten_blocks(ast)
                         end
                         local slice = {}
                         for k = cur, chunk_end do slice[#slice + 1] = stmts[k] end
-                        local built = build_flattened_stmts(slice, chunk_end < total)
+                        local built = build_flattened_stmts(slice, in_repeat or (chunk_end < total))
                         if built then
                             flat_budget = flat_budget - 1
                             for _, bs in ipairs(built) do new_stmts[#new_stmts + 1] = bs end
