@@ -245,4 +245,86 @@
       }
     });
   }
+
+  var delBtn        = document.getElementById('acct-delete-btn');
+  var delConfirmBox = document.getElementById('acct-delete-confirm-box');
+  var delConfirmBtn = document.getElementById('acct-delete-confirm-btn');
+  var delCancelBtn  = document.getElementById('acct-delete-cancel-btn');
+  var delAlert      = document.getElementById('acct-delete-alert');
+  var deletedBanner = document.getElementById('acct-deleted-banner');
+
+  function showDeleteErr(msg) {
+    if (!delAlert) return;
+    delAlert.className = 'alert alert-err visible';
+    delAlert.textContent = msg;
+    delAlert.style.display = '';
+  }
+
+  if (delBtn && delConfirmBox) {
+    delBtn.addEventListener('click', function() {
+      delBtn.style.display = 'none';
+      delConfirmBox.style.display = '';
+      if (delAlert) {
+        delAlert.className = 'alert';
+        delAlert.style.display = 'none';
+      }
+    });
+  }
+
+  if (delCancelBtn && delConfirmBox && delBtn) {
+    delCancelBtn.addEventListener('click', function() {
+      delConfirmBox.style.display = 'none';
+      delBtn.style.display = '';
+    });
+  }
+
+  if (delConfirmBtn) {
+    delConfirmBtn.addEventListener('click', async function() {
+      delConfirmBtn.disabled = true;
+      var origLabel = delConfirmBtn.textContent;
+      delConfirmBtn.textContent = 'Deleting…';
+      if (delCancelBtn) delCancelBtn.disabled = true;
+
+      try {
+        var res = await fetch('/api/account/delete', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: '{}',
+        });
+        var body = await res.json().catch(function() { return {}; });
+        if (!res.ok) {
+          showDeleteErr(body.detail || 'Could not delete your account data.');
+          delConfirmBtn.disabled = false;
+          delConfirmBtn.textContent = origLabel;
+          if (delCancelBtn) delCancelBtn.disabled = false;
+          return;
+        }
+
+        content.style.display = 'none';
+        loggedOut.style.display = '';
+        if (deletedBanner) {
+          deletedBanner.textContent = body.message || 'Your stored account data has been permanently deleted.';
+          deletedBanner.style.display = 'block';
+        }
+        var navWrap = document.querySelector('.nav-avatar-wrap');
+        if (navWrap && navWrap.parentNode) {
+          var loginLink = document.createElement('a');
+          loginLink.href = '/auth/login';
+          loginLink.className = 'nav-cta';
+          loginLink.id = 'nav-login-btn';
+          loginLink.textContent = 'Login';
+          navWrap.parentNode.replaceChild(loginLink, navWrap);
+        }
+      } catch(_) {
+        showDeleteErr('Network error — please try again.');
+        delConfirmBtn.disabled = false;
+        delConfirmBtn.textContent = origLabel;
+        if (delCancelBtn) delCancelBtn.disabled = false;
+      }
+    });
+  }
 })();

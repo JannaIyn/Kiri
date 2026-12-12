@@ -117,46 +117,96 @@ local function is_wrappable(t)
         or t == 'while' or t == 'repeat' or t == 'fornum' or t == 'forgen'
 end
 
-local function inject_dead_code(ast)
+local function inject_dead_code(ast, only_forced)
     local wrap_budget = 24
     local dead_budget = 32
-    local function decorate(block)
+    local decorate, scan_expr
+
+    scan_expr = function(e, in_forced)
+        if not e then return end
+        local t = e.type
+        if t == 'func' then
+            if (e.force_virt or in_forced) and not e.fast then
+                decorate(e.body, true)
+            end
+        elseif t == 'paren' then
+            scan_expr(e.inner, in_forced)
+        elseif t == 'binop' then
+            scan_expr(e.a, in_forced); scan_expr(e.b, in_forced)
+        elseif t == 'unop' then
+            scan_expr(e.a, in_forced)
+        elseif t == 'index' then
+            scan_expr(e.obj, in_forced); scan_expr(e.key, in_forced)
+        elseif t == 'call' then
+            scan_expr(e.fn, in_forced)
+            for _, a in ipairs(e.args) do scan_expr(a, in_forced) end
+        elseif t == 'mcall' then
+            scan_expr(e.obj, in_forced)
+            for _, a in ipairs(e.args) do scan_expr(a, in_forced) end
+        elseif t == 'table' then
+            for _, f in ipairs(e.fields) do
+                if f.kind == 'hash' then scan_expr(f.key, in_forced) end
+                scan_expr(f.val, in_forced)
+            end
+        end
+    end
+
+    decorate = function(block, in_forced)
         if #block.stmts == 0 then return end
         for _, s in ipairs(block.stmts) do
             local t = s.type
-            if t == 'if' then
-                for _, b in ipairs(s.blocks) do decorate(b) end
-                if s.else_block then decorate(s.else_block) end
+            if t == 'local' then
+                for _, e in ipairs(s.exprs) do scan_expr(e, in_forced) end
+            elseif t == 'assign' then
+                for _, e in ipairs(s.targets) do scan_expr(e, in_forced) end
+                for _, e in ipairs(s.exprs) do scan_expr(e, in_forced) end
+            elseif t == 'call_stmt' then
+                scan_expr(s.expr, in_forced)
+            elseif t == 'return' then
+                for _, e in ipairs(s.exprs) do scan_expr(e, in_forced) end
+            elseif t == 'if' then
+                for i = 1, #s.conds do
+                    scan_expr(s.conds[i], in_forced)
+                    decorate(s.blocks[i], in_forced)
+                end
+                if s.else_block then decorate(s.else_block, in_forced) end
             elseif t == 'while' or t == 'repeat' or t == 'do' then
-                decorate(s.body)
-            elseif t == 'fornum' or t == 'forgen' then
-                decorate(s.body)
-            elseif t == 'funcdecl' and s.body and s.body.body then
-                decorate(s.body.body)
+                if s.cond then scan_expr(s.cond, in_forced) end
+                decorate(s.body, in_forced)
+            elseif t == 'fornum' then
+                scan_expr(s.init, in_forced); scan_expr(s.limit, in_forced)
+                if s.step then scan_expr(s.step, in_forced) end
+                decorate(s.body, in_forced)
+            elseif t == 'forgen' then
+                for _, e in ipairs(s.exprs) do scan_expr(e, in_forced) end
+                decorate(s.body, in_forced)
+            elseif t == 'funcdecl' and s.body and s.body.body and not s.body.fast then
+                decorate(s.body.body, in_forced or s.body.force_virt)
             end
         end
+        if only_forced and not in_forced then return end
         if #block.stmts < 2 then return end
         local wraps = 0
         for i = 1, #block.stmts do
-            if wrap_budget <= 0 or wraps >= 2 then break end
+            if (not in_forced and wrap_budget <= 0) or wraps >= 2 then break end
             local s = block.stmts[i]
-            if is_wrappable(s.type) and math.random(100) <= 20 then
+            if is_wrappable(s.type) and math.random(100) <= (in_forced and 35 or 20) then
                 block.stmts[i] = IF({ make_opaque_true() }, { BLOCK({ s }) }, make_dead_body())
                 wraps = wraps + 1
-                wrap_budget = wrap_budget - 1
+                if not in_forced then wrap_budget = wrap_budget - 1 end
             end
         end
-        if dead_budget > 0 then
+        if in_forced or dead_budget > 0 then
             local pos = math.random(1, #block.stmts)
             table.insert(block.stmts, pos, make_dead_stmt())
-            dead_budget = dead_budget - 1
+            if not in_forced then dead_budget = dead_budget - 1 end
         end
     end
-    decorate(ast)
+    decorate(ast, false)
 end
 
-function M.apply(ast)
-    inject_dead_code(ast)
+function M.apply(ast, only_forced)
+    inject_dead_code(ast, only_forced)
 end
 
 return M

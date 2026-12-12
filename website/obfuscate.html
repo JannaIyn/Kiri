@@ -293,6 +293,25 @@
       </div>
     </div>
 
+    <div class="tool-panel">
+      <div class="tool-panel-title">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        Built-in Macros
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.5rem;font-size:.78rem;color:var(--muted);line-height:1.5;">
+        <div><code style="color:var(--accent-light);">KIRI_NO_VIRTUALIZE(fn)</code> / <code style="color:var(--accent-light);">KIRI_JIT(fn)</code> — Fast path for hot loops; skips heavy AST/VM passes.</div>
+        <div><code style="color:var(--accent-light);">KIRI_VIRTUALIZE(fn)</code> — Forces maximum flattening, opaque predicates, junk, and shuffling on critical functions.</div>
+        <div><code style="color:var(--accent-light);">KIRI_ENCSTR("text")</code> / <code style="color:var(--accent-light);">KIRI_ENCNUM(123)</code> — Inline byte/arithmetic encoding for sensitive strings and numbers.</div>
+        <div><code style="color:var(--accent-light);">KIRI_SPLIT_VAL(num)</code> — Splits a number across multiple masked locals at runtime.</div>
+        <div><code style="color:var(--accent-light);">KIRI_ANTI_HOOK(fn)</code> — Verifies a function was not replaced/hooked and triggers <code style="color:var(--accent-light);">KIRI_CRASH()</code> if tampered.</div>
+        <div><code style="color:var(--accent-light);">KIRI_CHECK_PLACE(id, ...)</code> / <code style="color:var(--accent-light);">KIRI_CHECK_GAME(id, ...)</code> — Locks execution to allowed Roblox PlaceId/GameId values.</div>
+        <div><code style="color:var(--accent-light);">KIRI_JUNK()</code> — Injects layered opaque-false decoy blocks at that exact location.</div>
+        <div><code style="color:var(--accent-light);">KIRI_DEBUG(fn)</code> — Runs in Studio and is stripped completely when obfuscated.</div>
+        <div><code style="color:var(--accent-light);">KIRI_CRASH()</code> — Wipes VM state and aborts execution immediately.</div>
+        <div><code style="color:var(--accent-light);">KIRI_OBFUSCATED</code>, <code style="color:var(--accent-light);">KIRI_BUILD_ID()</code>, <code style="color:var(--accent-light);">KIRI_TIMESTAMP()</code> — Compile-time build flag, unique ID, and UTC timestamp.</div>
+      </div>
+    </div>
+
     <div class="tool-panel" style="background:var(--accent-dim);border-color:var(--accent-border);">
       <div style="font-size:.85rem;color:var(--accent-light);font-weight:600;margin-bottom:.4rem;display:flex;align-items:center;gap:.4rem;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>

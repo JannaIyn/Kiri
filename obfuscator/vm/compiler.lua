@@ -99,6 +99,7 @@ local compile_args_for_call, emit_mcall
 function compile_expr(ctx, e)
     local t = e.type
     if t == 'nil' then emit(ctx, OP.LOADNIL)
+    elseif t == 'crash' then emit(ctx, OP.CRASH); emit(ctx, OP.LOADNIL)
     elseif t == 'true' then emit(ctx, OP.LOADBOOL, 1)
     elseif t == 'false' then emit(ctx, OP.LOADBOOL, 0)
     elseif t == 'num' or t == 'str' then
@@ -235,6 +236,8 @@ function compile_func(parent_ctx, fexpr)
         emit(ctx, OP.RETURN, 0)
     end
     local proto = ctx.proto
+    if fexpr.fast then proto.fast = true end
+    if fexpr.force_virt then proto.force_virt = true end
     parent_ctx.proto.p[#parent_ctx.proto.p + 1] = proto
     local proto_idx = #parent_ctx.proto.p
     local desc = {}
@@ -596,6 +599,9 @@ function compile_stmt(ctx, s)
 
     elseif t == 'do' then
         enter_scope(ctx); compile_block(ctx, s.body); exit_scope(ctx)
+
+    elseif t == 'crash' then
+        emit(ctx, OP.CRASH)
 
     else
         error("compile_stmt: unknown type: " .. t)

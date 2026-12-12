@@ -8,6 +8,7 @@ local tr     = require('obfuscator.vm.transforms')
 local loader = require('obfuscator.loader')
 
 -- Individual AST sub-modules (for per-layer control)
+local ast_macros   = require('obfuscator.ast.macros')
 local ast_rename   = require('obfuscator.ast.rename')
 local ast_dead     = require('obfuscator.ast.dead_code')
 local ast_flatten  = require('obfuscator.ast.flatten')
@@ -37,11 +38,12 @@ end
 local tokens = lex.tokenize(source)
 local ast    = par.parse(tokens)
 
--- ── AST-level passes (source transforms) ──────────────────────────────────────
-if not DISABLED["rename"]   then ast_rename.apply(ast)   end
-if not DISABLED["flatten"]  then ast_flatten.apply(ast)  end
-if not DISABLED["deadcode"] then ast_dead.apply(ast)     end
-if not DISABLED["fracture"] then ast_fracture.apply(ast) end
+-- ── Macro expansion & AST-level passes ───────────────────────────────────────
+ast_macros.apply(ast)
+if not DISABLED["rename"] then ast_rename.apply(ast) end
+ast_flatten.apply(ast, DISABLED["flatten"])
+ast_dead.apply(ast, DISABLED["deadcode"])
+ast_fracture.apply(ast, DISABLED["fracture"])
 
 local proto = com.compile(ast)
 
@@ -66,9 +68,9 @@ do
 end
 
 -- ── VM-level passes (bytecode transforms) ─────────────────────────────────────
-if not DISABLED["junk"]    then tr.inject_junk(proto, OBF_LEVEL)              end
-if not DISABLED["opaque"]  then tr.inject_opaque_predicates(proto, OBF_LEVEL) end
-if not DISABLED["shuffle"] then tr.shuffle_blocks(proto)                       end
+tr.inject_junk(proto, OBF_LEVEL, DISABLED["junk"])
+tr.inject_opaque_predicates(proto, OBF_LEVEL, DISABLED["opaque"])
+tr.shuffle_blocks(proto, DISABLED["shuffle"])
 
 local function remap_proto_opcodes(p)
     for i = 1, #p.c do p.c[i][1] = opc_pool[p.c[i][1]] end

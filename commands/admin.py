@@ -15,9 +15,9 @@ from bot import (
     OWNER_ID, BOT_NAME, BASE_DAILY_LIMIT,
     EMOJI_WARNING,
     # state dicts (mutations propagate fine via shared dict reference)
-    whitelist, blacklist, user_data, keys_db,
+    whitelist, blacklist, user_data, keys_db, api_tokens, verified,
     # DB helpers
-    _db_exec, _db_conn,
+    _db_exec, _db_conn, _delete_user_data,
     # UI helpers
     _ok, _err, _embed, _warn,
     # user helpers
@@ -400,6 +400,84 @@ class AdminCog(commands.Cog):
         _db_exec("DELETE FROM blacklist WHERE uid=?", (uid,))
         await ctx.reply(mention_author=False, view=_ok("Removed", f"{member.mention} removed from blacklist."), ephemeral=True)
 
+    # ── /deleteuser ────────────────────────────────────────────────────────────
+    @commands.hybrid_command(name="deleteuser", description="Delete all stored data for a specific user (owner only)")
+    @app_commands.describe(
+        member="Discord user to erase data for",
+        user_id="Numeric Discord user ID (useful if the user left the server)",
+    )
+    async def slash_deleteuser(
+        self,
+        ctx: commands.Context,
+        member: discord.User | None = None,
+        user_id: str | None = None,
+    ) -> None:
+        if not await _require_message_channel_access(ctx):
+            return
+        if ctx.author.id != OWNER_ID:
+            await ctx.reply(mention_author=False, view=_err("Permission Denied", "Owner only."), ephemeral=True)
+            return
+
+        target_uid: int | None = None
+        if member is not None:
+            target_uid = member.id
+        elif user_id is not None:
+            raw = user_id.strip().lstrip("<@!").rstrip(">")
+            if not raw.isdigit():
+                await ctx.reply(
+                    mention_author=False,
+                    view=_err("Invalid User ID", "Provide a `@mention` or a numeric Discord user ID."),
+                    ephemeral=True,
+                )
+                return
+            target_uid = int(raw)
+
+        if target_uid is None or target_uid <= 0:
+            await ctx.reply(
+                mention_author=False,
+                view=_err("Missing User", "Specify a `member` or a numeric `user_id`.\n**Usage:** `.deleteuser <@user | user_id>`"),
+                ephemeral=True,
+            )
+            return
+
+        if target_uid == OWNER_ID:
+            await ctx.reply(
+                mention_author=False,
+                view=_err("Not Allowed", "Cannot delete the bot owner record via `/deleteuser`."),
+                ephemeral=True,
+            )
+            return
+
+        wl_entry = whitelist.get(target_uid)
+        role_id = wl_entry.get("role_id") if wl_entry else None
+        if role_id and ctx.guild:
+            role = ctx.guild.get_role(role_id)
+            if role:
+                try:
+                    guild_member = ctx.guild.get_member(target_uid) or await ctx.guild.fetch_member(target_uid)
+                    if guild_member:
+                        await guild_member.remove_roles(role, reason=f"User data deleted by {ctx.author}")
+                except Exception:
+                    pass
+
+        deleted = _delete_user_data(target_uid, clear_moderation_lists=True)
+        total_removed = sum(deleted.values())
+
+        await ctx.reply(
+            mention_author=False,
+            view=_ok(
+                "User Data Deleted",
+                f"Removed **{total_removed}** stored record(s) for <@{target_uid}> (`{target_uid}`).\n\n"
+                f"• **User profile / usage:** {deleted['user_data']}\n"
+                f"• **Saved presets:** {deleted['presets']}\n"
+                f"• **API tokens:** {deleted['api_tokens']}\n"
+                f"• **Web OAuth sessions:** {deleted['sessions']}\n"
+                f"• **Key redemptions unlinked:** {deleted['keys_unlinked']}\n"
+                f"• **Whitelist / Blacklist:** {deleted['whitelist']} / {deleted['blacklist']}",
+            ),
+            ephemeral=True,
+        )
+
     # ── .reset ─────────────────────────────────────────────────────────────────
     @commands.hybrid_command(name="reset", description="Reset all saved data")
     async def cmd_reset(self, ctx: commands.Context) -> None:
@@ -414,7 +492,7 @@ class AdminCog(commands.Cog):
         prompt = await ctx.reply(mention_author=False, view=_embed(
             f"{EMOJI_WARNING}  Confirm Reset",
             "This will **permanently delete** all data:\n"
-            "• Whitelist\n• Blacklist\n• User data\n• Keys\n• Stats (success/fail counts)\n\n"
+            "• Whitelist & Blacklist\n• User data & Verification\n• Saved presets, API tokens & Web sessions\n• Keys\n• Stats (success/fail counts)\n\n"
             "Type `CONFIRM` within 30 seconds to proceed.",
         ))
 
@@ -432,6 +510,9 @@ class AdminCog(commands.Cog):
         blacklist.clear()
         user_data.clear()
         keys_db.clear()
+        api_tokens.clear()
+        verified.clear()
+        _bot._expiry_notified.clear()
         _bot.files_obfuscated = 0
         _bot.files_failed = 0
 
@@ -441,6 +522,9 @@ class AdminCog(commands.Cog):
                 DELETE FROM whitelist;
                 DELETE FROM blacklist;
                 DELETE FROM user_data;
+                DELETE FROM presets;
+                DELETE FROM api_tokens;
+                DELETE FROM sessions;
                 DELETE FROM keys;
                 DELETE FROM stats;
             """)
@@ -450,7 +534,7 @@ class AdminCog(commands.Cog):
 
         await ctx.reply(mention_author=False, view=_ok(
             "Reset Complete",
-            "All whitelist, blacklist, user data, keys, and stats have been cleared.",
+            "All whitelist, blacklist, user data, presets, tokens, sessions, keys, and stats have been cleared.",
         ))
 
 

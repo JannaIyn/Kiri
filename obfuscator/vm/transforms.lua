@@ -19,6 +19,7 @@ local TERMINAL = {
     [OP.JMP]         = true,
     [OP.RETURN]      = true,
     [OP.FORNUM_PREP] = true,
+    [OP.CRASH]       = true,
 }
 
 local JUNK_VARIANTS = {
@@ -28,14 +29,23 @@ local JUNK_VARIANTS = {
     function() return {{OP.LOADNIL}, {OP.LOADNIL}, {OP.POP, 2}} end,
 }
 
-local function inject_junk_proto(p, density)
+local function inject_junk_proto(p, density, only_forced)
+    if p.fast then
+        for _, child in ipairs(p.p) do inject_junk_proto(child, density, only_forced) end
+        return
+    end
+    if only_forced and not p.force_virt then
+        for _, child in ipairs(p.p) do inject_junk_proto(child, density, only_forced) end
+        return
+    end
     local orig = p.c
     local n = #orig
 
     local junk_before = {}   -- junk_before[i] = list of instr-tables (or nil)
     local new_abs    = {}    -- new_abs[i]     = position of orig[i] in new code
 
-    local eff_density = (#orig > 300) and math.max(density, math.floor(#orig / 28)) or density
+    local base_density = p.force_virt and 4 or density
+    local eff_density = (not p.force_virt and #orig > 300) and math.max(base_density, math.floor(#orig / 28)) or base_density
     local cur = 0
     for i = 1, n do
         local junk = nil
@@ -79,12 +89,12 @@ local function inject_junk_proto(p, density)
     end
     p.c = new_code
 
-    for _, child in ipairs(p.p) do inject_junk_proto(child, density) end
+    for _, child in ipairs(p.p) do inject_junk_proto(child, density, only_forced) end
 end
 
-function M.inject_junk(proto, level)
+function M.inject_junk(proto, level, only_forced)
     local density = (level >= 3) and 7 or (level >= 2) and 9 or 12
-    inject_junk_proto(proto, density)
+    inject_junk_proto(proto, density, only_forced)
 end
 
 local function find_leaders(code)
@@ -105,17 +115,25 @@ local function find_leaders(code)
     return out
 end
 
-local function shuffle_blocks_proto(p)
+local function shuffle_blocks_proto(p, only_forced)
+    if p.fast then
+        for _, child in ipairs(p.p) do shuffle_blocks_proto(child, only_forced) end
+        return
+    end
+    if only_forced and not p.force_virt then
+        for _, child in ipairs(p.p) do shuffle_blocks_proto(child, only_forced) end
+        return
+    end
     local code = p.c
     local n = #code
     if n <= 2 then
-        for _, child in ipairs(p.p) do shuffle_blocks_proto(child) end
+        for _, child in ipairs(p.p) do shuffle_blocks_proto(child, only_forced) end
         return
     end
 
     local starts = find_leaders(code)
     if #starts <= 1 then
-        for _, child in ipairs(p.p) do shuffle_blocks_proto(child) end
+        for _, child in ipairs(p.p) do shuffle_blocks_proto(child, only_forced) end
         return
     end
 
@@ -228,11 +246,11 @@ local function shuffle_blocks_proto(p)
 
     p.c = new_code
 
-    for _, child in ipairs(p.p) do shuffle_blocks_proto(child) end
+    for _, child in ipairs(p.p) do shuffle_blocks_proto(child, only_forced) end
 end
 
-function M.shuffle_blocks(proto)
-    shuffle_blocks_proto(proto)
+function M.shuffle_blocks(proto, only_forced)
+    shuffle_blocks_proto(proto, only_forced)
 end
 
 local DEAD_INSTR_VARIANTS = {
@@ -323,12 +341,21 @@ local function make_opaque_pred(k)
     end
 end
 
-local function inject_opaque_proto(p, density)
+local function inject_opaque_proto(p, density, only_forced)
+    if p.fast then
+        for _, child in ipairs(p.p) do inject_opaque_proto(child, density, only_forced) end
+        return
+    end
+    if only_forced and not p.force_virt then
+        for _, child in ipairs(p.p) do inject_opaque_proto(child, density, only_forced) end
+        return
+    end
     local orig = p.c
     local n    = #orig
 
     local insertions = {}
-    local eff_density = (#orig > 250) and math.max(density, math.floor(#orig / 24)) or density
+    local base_density = p.force_virt and 5 or density
+    local eff_density = (not p.force_virt and #orig > 250) and math.max(base_density, math.floor(#orig / 24)) or base_density
     for i = 2, n do
         if math.random(eff_density) == 1 then
             local pred  = make_opaque_pred(p.k)
@@ -376,12 +403,12 @@ local function inject_opaque_proto(p, density)
     end
     p.c = new_code
 
-    for _, child in ipairs(p.p) do inject_opaque_proto(child, density) end
+    for _, child in ipairs(p.p) do inject_opaque_proto(child, density, only_forced) end
 end
 
-function M.inject_opaque_predicates(proto, level)
+function M.inject_opaque_predicates(proto, level, only_forced)
     local density = (level >= 3) and 10 or (level >= 2) and 14 or 20
-    inject_opaque_proto(proto, density)
+    inject_opaque_proto(proto, density, only_forced)
 end
 
 return M

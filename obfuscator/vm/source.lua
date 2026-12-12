@@ -11,7 +11,7 @@ M.OP_NAMES = {
     "CALL","RETURN","CLOSURE","SELF",
     "FORNUM_PREP","FORNUM_LOOP","FORGEN_LOOP",
     "MARK","UNPACK_TO","ITERWRAP","SETLIST_MULTI",
-    "NEWLOCAL",
+    "NEWLOCAL","CRASH",
 }
 
 M.OP = {}
@@ -451,6 +451,11 @@ local function __vm__(__main__, __env__, __mk__, __CHAR__, __opx__)
                     __sp__ = __sp__ + 1; __stk__[__sp__] = nil
                 end
             end
+        end
+        __dpt__[50] = function(__ins_v__)
+            __code__ = nil; __consts__ = nil; __protos__ = nil
+            __loc__ = nil; __stk__ = nil; __pc__ = __coden__ + 1
+            __err__()
         end
 
         while __pc__ <= __coden__ do

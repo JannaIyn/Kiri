@@ -11,6 +11,7 @@ import bot as _bot
 from bot import (
     # constants
     OWNER_ID, BOT_NAME, VERSION, BASE_DAILY_LIMIT, HOME_GUILD_ID,
+    EMOJI_WARNING,
     # state dicts (mutable — mutations propagate fine)
     whitelist, blacklist, user_data, keys_db, verified,
     # UI helpers
@@ -20,7 +21,72 @@ from bot import (
     _ensure_user, _save_user, is_verified, _today, _uptime,
     _require_message_channel_access,
     _website_url,
+    _delete_user_data,
 )
+
+
+class _DeleteMyDataConfirmView(discord.ui.LayoutView):
+    """Interactive confirmation view for /deletemydata."""
+
+    def __init__(self, uid: int) -> None:
+        super().__init__(timeout=60)
+        self._uid = uid
+        self.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(f"## {EMOJI_WARNING}  Delete Your Stored Data?"),
+            discord.ui.Separator(visible=False),
+            discord.ui.TextDisplay(
+                "This will permanently delete your stored Kiri account records:\n"
+                "• Daily usage counters, bonus credits & cooldowns\n"
+                "• Active premium time & verification status (you will need to `/verify` again)\n"
+                "• All saved presets, API tokens & active website sessions\n"
+                "• Links from redeemed keys\n\n"
+                "This action **cannot be undone**."
+            ),
+            discord.ui.Separator(visible=False),
+            discord.ui.TextDisplay(f"-# {BOT_NAME}  •  {VERSION}"),
+        ))
+        confirm_btn = discord.ui.Button(label="Confirm Delete", style=discord.ButtonStyle.danger)
+        cancel_btn = discord.ui.Button(label="Cancel", style=discord.ButtonStyle.secondary)
+        confirm_btn.callback = self._on_confirm
+        cancel_btn.callback = self._on_cancel
+        self.add_item(discord.ui.ActionRow(confirm_btn, cancel_btn))
+
+    async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self._uid:
+            await interaction.response.send_message(
+                view=_err("Not Your Request", "Only the user who ran `/deletemydata` can confirm."),
+                ephemeral=True,
+            )
+            return
+        if self._uid in blacklist:
+            await interaction.response.edit_message(
+                view=_err("Access Denied", "Blacklisted accounts cannot erase moderation records directly. Contact support in Discord.")
+            )
+            return
+        deleted = _delete_user_data(self._uid, clear_moderation_lists=False)
+        total = sum(deleted.values())
+        await interaction.response.edit_message(
+            view=_ok(
+                "Your Data Has Been Deleted",
+                f"Removed **{total}** stored record(s) associated with your Discord user ID (`{self._uid}`).\n\n"
+                f"• **Account & usage:** {deleted['user_data']}\n"
+                f"• **Saved presets:** {deleted['presets']}\n"
+                f"• **API tokens:** {deleted['api_tokens']}\n"
+                f"• **Website sessions:** {deleted['sessions']}\n"
+                f"• **Key links cleared:** {deleted['keys_unlinked']}",
+            )
+        )
+
+    async def _on_cancel(self, interaction: discord.Interaction) -> None:
+        if interaction.user.id != self._uid:
+            await interaction.response.send_message(
+                view=_err("Not Your Request", "Only the user who ran `/deletemydata` can cancel."),
+                ephemeral=True,
+            )
+            return
+        await interaction.response.edit_message(
+            view=_embed("Deletion Cancelled", "No data was modified.")
+        )
 
 
 class GeneralCog(commands.Cog):
@@ -106,6 +172,7 @@ class GeneralCog(commands.Cog):
             "`.usage` / `/usage` — Your daily usage & cooldown\n"
             "`.myinfo` / `/myinfo` — Your account tier & premium status\n"
             "`.redeem <key>` / `/redeem` — Activate a premium key\n"
+            "`.deletemydata` / `/deletemydata` — Delete your stored account data\n"
             "`.help` / `/help` — How to use the bot\n"
             "/verify — Activate your account"
         )
@@ -138,6 +205,7 @@ class GeneralCog(commands.Cog):
             "`/listkeys` — List all premium keys\n"
             "`/revokekey <key>` — Delete a key\n"
             "`/checkuser <user>` — Inspect a user's DB profile\n"
+            "`/deleteuser [user] [user_id]` — Delete all stored data for a specific user\n"
             "`/whitelist <user>` · `/unwhitelist <user>` — Manage permanent-premium whitelist\n"
             "`/blacklist <user>` · `/unblacklist <user>` — Manage ban list\n"
             "`/listwhitelist` · `/listblacklist` — Show list members\n"
@@ -387,6 +455,28 @@ class GeneralCog(commands.Cog):
         if site:
             body += f"\n\n**Website login:** {site}/auth/login\nSign in with Discord — your premium status carries over automatically."
         await ctx.reply(view=_embed("Verified ✓", body), ephemeral=True, mention_author=False)
+
+    # ── /deletemydata ──────────────────────────────────────────────────────────
+    @commands.hybrid_command(name="deletemydata", description="Permanently delete all your stored Kiri account data")
+    async def cmd_deletemydata(self, ctx: commands.Context) -> None:
+        if not await _require_message_channel_access(ctx):
+            return
+        uid = ctx.author.id
+        if uid == OWNER_ID:
+            await ctx.reply(
+                view=_err("Not Available", "The bot owner account cannot be deleted via `/deletemydata`."),
+                ephemeral=True,
+                mention_author=False,
+            )
+            return
+        if uid in blacklist:
+            await ctx.reply(
+                view=_err("Access Denied", "Blacklisted accounts cannot erase moderation records directly. Contact support in Discord."),
+                ephemeral=True,
+                mention_author=False,
+            )
+            return
+        await ctx.reply(view=_DeleteMyDataConfirmView(uid), ephemeral=True, mention_author=False)
 
 
 async def setup(bot: commands.Bot) -> None:

@@ -262,6 +262,33 @@
     .acct-preset-del:disabled { opacity: .45; cursor: not-allowed; }
     html.light .acct-preset-del { color: #dc2626; border-color: rgba(220,38,38,0.28); }
     html.light .acct-preset-del:hover:not(:disabled) { background: rgba(220,38,38,0.08); }
+    .acct-danger-card {
+      border-color: rgba(248,113,113,0.25);
+    }
+    .acct-danger-confirm {
+      margin-top: 1rem;
+      padding: .95rem 1rem;
+      border-radius: 10px;
+      background: rgba(248,113,113,0.07);
+      border: 1px solid rgba(248,113,113,0.28);
+    }
+    .acct-danger-confirm p {
+      font-size: .82rem;
+      color: var(--text);
+      margin: 0 0 .8rem;
+      line-height: 1.5;
+    }
+    .acct-btn-danger-solid {
+      background: #ef4444;
+      color: #fff;
+    }
+    .acct-btn-danger-solid:hover:not(:disabled) {
+      background: #dc2626;
+    }
+    .acct-btn-danger-solid:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body>
@@ -293,6 +320,7 @@
   <div id="acct-loading">Loading your account…</div>
 
   <div id="acct-logged-out" style="display:none">
+    <div id="acct-deleted-banner" class="alert alert-ok" style="display:none;margin-bottom:1.25rem;"></div>
     <div class="acct-not-logged">
       <h2>You're not logged in</h2>
       <p>Sign in with Discord to view your account, usage stats, and plan details.</p>
@@ -358,10 +386,27 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
         Obfuscate a Script
       </a>
-      <a href="/auth/logout" class="acct-btn acct-btn-danger" id="acct-logout">
+      <a href="/auth/logout" class="acct-btn acct-btn-outline" id="acct-logout">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
         Log Out
       </a>
+    </div>
+
+    <p class="acct-section-title">Privacy &amp; Data</p>
+    <div class="acct-card acct-danger-card">
+      <div class="acct-card-label" style="color:#f87171;">Delete Stored Account Data</div>
+      <p class="acct-card-sub" style="margin-top:0;margin-bottom:.9rem;line-height:1.55;">
+        Permanently erase your stored usage counters, verification status, active web sessions, saved presets, API tokens, and redeemed key links. See our <a href="/privacy" style="color:var(--accent-light);">Privacy Policy</a> for details.
+      </p>
+      <button type="button" id="acct-delete-btn" class="acct-btn acct-btn-danger">Delete My Data</button>
+      <div id="acct-delete-confirm-box" class="acct-danger-confirm" style="display:none">
+        <p><strong>Are you sure?</strong> This permanently deletes all your stored Kiri account data (including active premium time and saved presets) and logs you out immediately.</p>
+        <div class="acct-actions">
+          <button type="button" id="acct-delete-confirm-btn" class="acct-btn acct-btn-danger-solid">Permanently Delete My Data</button>
+          <button type="button" id="acct-delete-cancel-btn" class="acct-btn acct-btn-outline">Cancel</button>
+        </div>
+      </div>
+      <div id="acct-delete-alert" class="alert" style="margin-top:.85rem;margin-bottom:0;"></div>
     </div>
 
   </div>

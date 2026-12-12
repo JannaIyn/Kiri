@@ -1930,6 +1930,56 @@ def _db_delete_session(session_id: str) -> None:
     _db_exec("DELETE FROM sessions WHERE session_id=?", (session_id,))
 
 
+def _delete_user_data(uid: int, clear_moderation_lists: bool = False) -> dict[str, int]:
+    """Delete all stored records for a single Discord user ID across DB and memory."""
+    summary = {
+        "user_data": 0,
+        "presets": 0,
+        "api_tokens": 0,
+        "sessions": 0,
+        "keys_unlinked": 0,
+        "whitelist": 0,
+        "blacklist": 0,
+    }
+    conn = _db_conn()
+    try:
+        summary["user_data"] = conn.execute("DELETE FROM user_data WHERE uid=?", (uid,)).rowcount or 0
+        summary["presets"] = conn.execute("DELETE FROM presets WHERE uid=?", (uid,)).rowcount or 0
+        summary["api_tokens"] = conn.execute("DELETE FROM api_tokens WHERE uid=?", (uid,)).rowcount or 0
+        summary["sessions"] = conn.execute("DELETE FROM sessions WHERE uid=?", (uid,)).rowcount or 0
+        summary["keys_unlinked"] = conn.execute(
+            "UPDATE keys SET redeemed_by=NULL WHERE redeemed_by=?", (uid,)
+        ).rowcount or 0
+        if clear_moderation_lists:
+            summary["whitelist"] = conn.execute("DELETE FROM whitelist WHERE uid=?", (uid,)).rowcount or 0
+            summary["blacklist"] = conn.execute("DELETE FROM blacklist WHERE uid=?", (uid,)).rowcount or 0
+        conn.commit()
+    finally:
+        conn.close()
+
+    if user_data.pop(uid, None) is not None and summary["user_data"] == 0:
+        summary["user_data"] = 1
+    verified.discard(uid)
+    _expiry_notified.pop(uid, None)
+
+    for tok in [t for t, entry in api_tokens.items() if int(entry.get("uid", 0)) == uid]:
+        api_tokens.pop(tok, None)
+        if summary["api_tokens"] == 0:
+            summary["api_tokens"] += 1
+
+    for rec in keys_db.values():
+        if rec.get("redeemed_by") == uid:
+            rec["redeemed_by"] = None
+
+    if clear_moderation_lists:
+        if whitelist.pop(uid, None) is not None and summary["whitelist"] == 0:
+            summary["whitelist"] = 1
+        if blacklist.pop(uid, None) is not None and summary["blacklist"] == 0:
+            summary["blacklist"] = 1
+
+    return summary
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # INCIDENT DB — status-page incident CRUD
 # ──────────────────────────────────────────────────────────────────────────────
@@ -2075,6 +2125,7 @@ async def on_command_error(ctx, error):
             "blacklist":     ".blacklist <@user>",
             "unblacklist":   ".unblacklist <@user>",
             "checkuser":     ".checkuser <@user>",
+            "deleteuser":    ".deleteuser <@user | user_id>",
         }
         name = ctx.command.name if ctx.command else ""
         hint = usage_hints.get(name, f".{name} — see `.help` for usage")
@@ -2171,6 +2222,7 @@ def _start_api_server() -> None:
         preset_save       = _preset_save,
         preset_delete     = _preset_delete_one,
         preset_limit      = _preset_limit,
+        delete_user_data  = _delete_user_data,
     )
 
     port = int(os.environ.get("PORT", "8080"))

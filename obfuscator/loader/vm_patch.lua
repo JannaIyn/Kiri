@@ -118,6 +118,7 @@ function M.patch(vm_src, dec_src, N, opc_pool, dec_cfg, decoy_opcs)
     vm_src = vm_src:gsub("__tc__",     N.NAME_TCONCAT)
     vm_src = vm_src:gsub("__bxor__",   N.NAME_BXOR)
     vm_src = vm_src:gsub("__xtab__",   N.NAME_XTAB)
+    vm_src = vm_src:gsub("__err__",    N.NAME_ERROR)
 
     local VN = N._VN
     vm_src = vm_src:gsub("__ret_n__",   VN.RETN)

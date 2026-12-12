@@ -137,28 +137,81 @@ local function build_flattened_stmts(slice, hoist_outer)
     return out
 end
 
-local function flatten_blocks(ast)
-    local rw_block
+local function flatten_blocks(ast, only_forced)
+    local rw_block, scan_expr
     local flat_budget = 16
 
-    rw_block = function(block, in_repeat)
+    scan_expr = function(e, in_forced)
+        if not e then return end
+        local t = e.type
+        if t == 'func' then
+            if e.force_virt and not e.fast then
+                rw_block(e.body, false, true)
+            elseif in_forced and not e.fast then
+                rw_block(e.body, false, true)
+            end
+        elseif t == 'paren' then
+            scan_expr(e.inner, in_forced)
+        elseif t == 'binop' then
+            scan_expr(e.a, in_forced); scan_expr(e.b, in_forced)
+        elseif t == 'unop' then
+            scan_expr(e.a, in_forced)
+        elseif t == 'index' then
+            scan_expr(e.obj, in_forced); scan_expr(e.key, in_forced)
+        elseif t == 'call' then
+            scan_expr(e.fn, in_forced)
+            for _, a in ipairs(e.args) do scan_expr(a, in_forced) end
+        elseif t == 'mcall' then
+            scan_expr(e.obj, in_forced)
+            for _, a in ipairs(e.args) do scan_expr(a, in_forced) end
+        elseif t == 'table' then
+            for _, f in ipairs(e.fields) do
+                if f.kind == 'hash' then scan_expr(f.key, in_forced) end
+                scan_expr(f.val, in_forced)
+            end
+        end
+    end
+
+    rw_block = function(block, in_repeat, in_forced)
         for _, s in ipairs(block.stmts) do
             local t = s.type
-            if t == 'if' then
-                for _, b in ipairs(s.blocks) do rw_block(b, false) end
-                if s.else_block then rw_block(s.else_block, false) end
+            if t == 'local' then
+                for _, e in ipairs(s.exprs) do scan_expr(e, in_forced) end
+            elseif t == 'assign' then
+                for _, e in ipairs(s.targets) do scan_expr(e, in_forced) end
+                for _, e in ipairs(s.exprs) do scan_expr(e, in_forced) end
+            elseif t == 'call_stmt' then
+                scan_expr(s.expr, in_forced)
+            elseif t == 'return' then
+                for _, e in ipairs(s.exprs) do scan_expr(e, in_forced) end
+            elseif t == 'if' then
+                for i = 1, #s.conds do
+                    scan_expr(s.conds[i], in_forced)
+                    rw_block(s.blocks[i], false, in_forced)
+                end
+                if s.else_block then rw_block(s.else_block, false, in_forced) end
             elseif t == 'repeat' then
-                rw_block(s.body, true)
-            elseif t == 'while' or t == 'do' then
-                rw_block(s.body, false)
-            elseif t == 'fornum' or t == 'forgen' then
-                rw_block(s.body, false)
-            elseif t == 'funcdecl' and s.body and s.body.body then
-                rw_block(s.body.body, false)
+                rw_block(s.body, true, in_forced)
+                scan_expr(s.cond, in_forced)
+            elseif t == 'while' then
+                scan_expr(s.cond, in_forced)
+                rw_block(s.body, false, in_forced)
+            elseif t == 'do' then
+                rw_block(s.body, false, in_forced)
+            elseif t == 'fornum' then
+                scan_expr(s.init, in_forced); scan_expr(s.limit, in_forced)
+                if s.step then scan_expr(s.step, in_forced) end
+                rw_block(s.body, false, in_forced)
+            elseif t == 'forgen' then
+                for _, e in ipairs(s.exprs) do scan_expr(e, in_forced) end
+                rw_block(s.body, false, in_forced)
+            elseif t == 'funcdecl' and s.body and s.body.body and not s.body.fast then
+                rw_block(s.body.body, false, in_forced or s.body.force_virt)
             end
         end
 
-        if flat_budget <= 0 then return end
+        if only_forced and not in_forced then return end
+        if not in_forced and flat_budget <= 0 then return end
         local stmts = block.stmts
         local total = #stmts
         if total < 4 then return end
@@ -167,7 +220,7 @@ local function flatten_blocks(ast)
         local idx = 1
         while idx <= total do
             local t = stmts[idx].type
-            if flat_budget > 0 and is_step_stmt(t) then
+            if (in_forced or flat_budget > 0) and is_step_stmt(t) then
                 local run_end = idx
                 while run_end + 1 <= total and is_step_stmt(stmts[run_end + 1].type) do
                     run_end = run_end + 1
@@ -180,7 +233,7 @@ local function flatten_blocks(ast)
                     local cur = idx
                     while cur <= run_end do
                         local rem = run_end - cur + 1
-                        if flat_budget <= 0 or rem < 4 then
+                        if (not in_forced and flat_budget <= 0) or rem < 4 then
                             for k = cur, run_end do new_stmts[#new_stmts + 1] = stmts[k] end
                             break
                         end
@@ -196,7 +249,7 @@ local function flatten_blocks(ast)
                         for k = cur, chunk_end do slice[#slice + 1] = stmts[k] end
                         local built = build_flattened_stmts(slice, in_repeat or (chunk_end < total))
                         if built then
-                            flat_budget = flat_budget - 1
+                            if not in_forced then flat_budget = flat_budget - 1 end
                             for _, bs in ipairs(built) do new_stmts[#new_stmts + 1] = bs end
                         else
                             for k = cur, chunk_end do new_stmts[#new_stmts + 1] = stmts[k] end
@@ -216,11 +269,11 @@ local function flatten_blocks(ast)
         block.stmts = new_stmts
     end
 
-    rw_block(ast)
+    rw_block(ast, false, false)
 end
 
-function M.apply(ast)
-    flatten_blocks(ast)
+function M.apply(ast, only_forced)
+    flatten_blocks(ast, only_forced)
 end
 
 return M

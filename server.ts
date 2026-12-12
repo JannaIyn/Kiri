@@ -18,6 +18,7 @@ import {
   dailyCount,
   deletePresetRecord,
   deleteSession,
+  deleteUserData,
   effectiveLimit,
   ensureUserData,
   getPreset,
@@ -186,7 +187,7 @@ app.use(
   cors({
     origin: allowedOrigins.includes('*') ? true : allowedOrigins,
     methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['X-API-Key', 'Content-Type', 'Accept'],
+    allowedHeaders: ['X-API-Key', 'Content-Type', 'Accept', 'X-Requested-With'],
     exposedHeaders: ['X-Request-ID'],
     maxAge: 600,
   })
@@ -502,6 +503,79 @@ app.get('/api/me', (req, res) => {
   }
 
   res.json(result);
+});
+
+function requireCsrfForCookieMutation(req: Request): void {
+  if (req.header('X-API-Key')) return;
+  if (req.header('X-Requested-With')) return;
+  const origin = (req.header('origin') || '').trim();
+  if (origin) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      const fwdHost = String(req.headers['x-forwarded-host'] || '')
+        .split(',')[0]
+        .trim()
+        .toLowerCase();
+      const host = String(req.headers.host || '').toLowerCase();
+      if (originHost && (originHost === fwdHost || originHost === host)) {
+        return;
+      }
+    } catch {
+      // fall through to 403
+    }
+  }
+  throw new HttpError(403, 'Cross-origin request rejected.');
+}
+
+function handleDeleteOwnAccount(req: Request, res: Response, next: NextFunction): void {
+  try {
+    const uid = requireAuth(req);
+    requireCsrfForCookieMutation(req);
+    const deleted = deleteUserData(uid, false);
+    res.clearCookie('nmk_sid', cookieOptions(req));
+    res.json({
+      ok: true,
+      uid,
+      deleted,
+      message: 'Your stored account data has been permanently deleted.',
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+app.delete('/api/me', handleDeleteOwnAccount);
+app.post('/api/account/delete', handleDeleteOwnAccount);
+
+app.post('/api/admin/delete-user', (req, res, next) => {
+  try {
+    const callerUid = requireAuth(req);
+    requireCsrfForCookieMutation(req);
+    if (callerUid !== OWNER_ID) {
+      throw new HttpError(403, 'Owner only.');
+    }
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const rawUid = String(body.uid ?? body.user_id ?? '').trim();
+    if (!/^\d+$/.test(rawUid)) {
+      throw new HttpError(400, 'Provide a valid numeric user ID.');
+    }
+    const targetUid = Number(rawUid);
+    if (!Number.isSafeInteger(targetUid) || targetUid <= 0) {
+      throw new HttpError(400, 'Provide a valid positive numeric user ID.');
+    }
+    if (targetUid === OWNER_ID) {
+      throw new HttpError(400, 'Cannot delete the service owner account.');
+    }
+    const deleted = deleteUserData(targetUid, true);
+    res.json({
+      ok: true,
+      uid: targetUid,
+      deleted,
+      message: `All stored records for user ${targetUid} have been deleted.`,
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // ── Presets & Key Redemption endpoints ────────────────────────────────────────

@@ -231,3 +231,61 @@ export function getSession(sid: string): SessionData | null {
 export function deleteSession(sid: string): void {
   sessions.delete(sid);
 }
+
+export interface DeleteUserSummary {
+  user_data: number;
+  presets: number;
+  api_tokens: number;
+  sessions: number;
+  keys_unlinked: number;
+  whitelist: number;
+  blacklist: number;
+}
+
+export function deleteUserData(uid: number, clearModerationLists = false): DeleteUserSummary {
+  const summary: DeleteUserSummary = {
+    user_data: 0,
+    presets: 0,
+    api_tokens: 0,
+    sessions: 0,
+    keys_unlinked: 0,
+    whitelist: 0,
+    blacklist: 0,
+  };
+
+  if (userData.delete(uid)) {
+    summary.user_data = 1;
+  }
+  if (verifiedUsers.delete(uid)) {
+    summary.user_data = Math.max(summary.user_data, 1);
+  }
+  const userPresets = presetsDb.get(uid);
+  if (userPresets) {
+    summary.presets = userPresets.length;
+    presetsDb.delete(uid);
+  }
+  for (const [token, entry] of apiTokens.entries()) {
+    if (Number(entry.uid) === uid) {
+      apiTokens.delete(token);
+      summary.api_tokens += 1;
+    }
+  }
+  for (const [sid, session] of sessions.entries()) {
+    if (Number(session.uid) === uid) {
+      sessions.delete(sid);
+      summary.sessions += 1;
+    }
+  }
+  for (const rec of keysDb.values()) {
+    if (rec.redeemed_by === uid) {
+      rec.redeemed_by = null;
+      summary.keys_unlinked += 1;
+    }
+  }
+  if (clearModerationLists) {
+    if (whitelist.delete(uid)) summary.whitelist = 1;
+    if (blacklist.delete(uid)) summary.blacklist = 1;
+  }
+
+  return summary;
+}

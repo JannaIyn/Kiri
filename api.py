@@ -198,7 +198,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_ALLOWED_ORIGINS,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["X-API-Key", "Content-Type", "Accept"],
+    allow_headers=["X-API-Key", "Content-Type", "Accept", "X-Requested-With"],
     expose_headers=["X-Request-ID"],
     max_age=600,
 )
@@ -265,6 +265,7 @@ _preset_count_fn    = None
 _preset_save_fn     = None
 _preset_delete_fn   = None
 _preset_limit_fn    = None
+_delete_user_data_fn = None
 _OWNER_ID: int  = 0
 
 BASE_DAILY_LIMIT = 3
@@ -284,6 +285,7 @@ def init(
     is_verified=None, get_bot_latency=None, get_incidents=None,
     keys_db=None, preset_list=None, preset_get=None, preset_count=None,
     preset_save=None, preset_delete=None, preset_limit=None,
+    delete_user_data=None,
 ) -> None:
     """Called once by bot.py after all globals are ready."""
     global _user_data, _whitelist, _blacklist, _api_tokens
@@ -291,7 +293,7 @@ def init(
     global _session_create_fn, _session_get_fn, _session_delete_fn, _is_verified_fn
     global _get_bot_latency_fn, _get_incidents_fn
     global _keys_db, _preset_list_fn, _preset_get_fn, _preset_count_fn
-    global _preset_save_fn, _preset_delete_fn, _preset_limit_fn
+    global _preset_save_fn, _preset_delete_fn, _preset_limit_fn, _delete_user_data_fn
     _user_data      = user_data
     _whitelist      = whitelist
     _blacklist      = blacklist
@@ -317,6 +319,7 @@ def init(
     _preset_save_fn     = preset_save
     _preset_delete_fn   = preset_delete
     _preset_limit_fn    = preset_limit
+    _delete_user_data_fn = delete_user_data
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -1268,6 +1271,85 @@ async def redeem_key(request: Request, x_api_key: Optional[str] = Header(default
         "duration_days": duration_days,
         "premium_until": premium_until,
         "message":       f"Premium activated for {duration_days} day{'s' if duration_days != 1 else ''}!",
+    }
+
+
+def _require_csrf_for_cookie_mutation(request: Request, x_api_key: Optional[str]) -> None:
+    """Verify Origin/Host or X-Requested-With on cookie-authenticated destructive mutations."""
+    if x_api_key:
+        return
+    if request.headers.get("x-requested-with"):
+        return
+    origin = request.headers.get("origin", "").strip()
+    if origin:
+        origin_host = urllib.parse.urlparse(origin).netloc.lower()
+        fwd_host = request.headers.get("x-forwarded-host", "").split(",")[0].strip().lower()
+        host = request.headers.get("host", "").lower()
+        if origin_host and origin_host in {h for h in (fwd_host, host) if h}:
+            return
+    raise HTTPException(status_code=403, detail="Cross-origin request rejected.")
+
+
+async def _handle_delete_own_account(request: Request, x_api_key: Optional[str]):
+    uid = _require_auth(x_api_key, request)
+    _require_csrf_for_cookie_mutation(request, x_api_key)
+    if not _delete_user_data_fn:
+        raise HTTPException(status_code=503, detail="Account deletion is unavailable.")
+    deleted = _delete_user_data_fn(uid, clear_moderation_lists=False)
+    resp = JSONResponse({
+        "ok": True,
+        "uid": uid,
+        "deleted": deleted,
+        "message": "Your stored account data has been permanently deleted.",
+    })
+    resp.delete_cookie("nmk_sid", path="/")
+    return resp
+
+
+@app.delete("/api/me", tags=["Account"])
+async def delete_me(request: Request, x_api_key: Optional[str] = Header(default=None)):
+    """Permanently delete all stored account data for the authenticated user."""
+    return await _handle_delete_own_account(request, x_api_key)
+
+
+@app.post("/api/account/delete", tags=["Account"])
+async def delete_account_post(request: Request, x_api_key: Optional[str] = Header(default=None)):
+    """Permanently delete all stored account data for the authenticated user."""
+    return await _handle_delete_own_account(request, x_api_key)
+
+
+@app.post("/api/admin/delete-user", tags=["Admin"])
+async def admin_delete_user(request: Request, x_api_key: Optional[str] = Header(default=None)):
+    """Owner-only endpoint to delete all stored records for a specific Discord user ID."""
+    caller_uid = _require_auth(x_api_key, request)
+    _require_csrf_for_cookie_mutation(request, x_api_key)
+    if caller_uid != _OWNER_ID:
+        raise HTTPException(status_code=403, detail="Owner only.")
+    if not _delete_user_data_fn:
+        raise HTTPException(status_code=503, detail="User deletion is unavailable.")
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+
+    raw_uid = str(payload.get("uid") or payload.get("user_id") or "").strip()
+    if not raw_uid.isdigit():
+        raise HTTPException(status_code=400, detail="Provide a valid numeric user ID.")
+    target_uid = int(raw_uid)
+    if target_uid <= 0:
+        raise HTTPException(status_code=400, detail="Provide a valid positive numeric user ID.")
+    if target_uid == _OWNER_ID:
+        raise HTTPException(status_code=400, detail="Cannot delete the service owner account.")
+
+    deleted = _delete_user_data_fn(target_uid, clear_moderation_lists=True)
+    return {
+        "ok": True,
+        "uid": target_uid,
+        "deleted": deleted,
+        "message": f"All stored records for user {target_uid} have been deleted.",
     }
 
 
